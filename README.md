@@ -4,13 +4,15 @@
 
 ```
 📦demo_july_2024
- ┣ 📂codes**(if you need to add some functions, add here as .py file and import in main)**
- ┃ ┣ 📜all_bm25_ad_search.py
- ┃ ┣ 📜all_bm25_res_search.py
+ ┣ 📂codes(if you need to add some functions, add here as .py file and import in main)
+ ┃ ┣ 📜__init__.py
+ ┃ ┣ 📜absolute_legal_advisor.py
+ ┃ ┣ 📜gradio_interface.py
  ┃ ┣ 📜jb_import_file.py
- ┃ ┗ 📜jb_use_files.py
- ┣ 📂data**(common datas such as commercial law, std AoI, and their embedding vectors)**
- ┃ ┣ 📂company**(add json and embedding vectors for other companies)**
+ ┃ ┣ 📜jb_use_files.py
+ ┃ ┗ 📜relative_legal_advisor.py
+ ┣ 📂data(common datas such as commercial law, std AoI, and their embedding vectors)
+ ┃ ┣ 📂company(add json and embedding vectors for other companies)
  ┃ ┃ ┣ 📜1149_list_jo.json
  ┃ ┃ ┣ 📜1149_paragrph_embedding.txt
  ┃ ┃ ┣ 📜1981_list_jo.json
@@ -29,13 +31,7 @@
  ┃ ┣ 📜sb_name_index.json
  ┃ ┣ 📜standard_large_list_jo.json
  ┃ ┗ 📜기재사항_final.json
- ┣ 📂data_cache_en**(deprecated)**
- ┃ ┣ 📜1149_abs_cache.csv
- ┃ ┣ 📜1981_abs_cache.csv
- ┃ ┣ 📜1_abs_cache.csv
- ┃ ┣ 📜1_res_cache.csv
- ┃ ┗ 📜2541_abs_cache.csv
- ┣ 📂data_cache**(result are saved into this directory)**
+ ┣ 📂data_cache(result are saved into this directory)
  ┃ ┣ 📜1149_abs_cache.csv
  ┃ ┣ 📜1149_res_cache.csv
  ┃ ┣ 📜1981_abs_cache.csv
@@ -44,6 +40,14 @@
  ┃ ┣ 📜1_res_cache.csv
  ┃ ┣ 📜2541_abs_cache.csv
  ┃ ┗ 📜2541_res_cache.csv
+ ┣ 📂data_cache_en(deprecated)
+ ┃ ┣ 📜1149_abs_cache.csv
+ ┃ ┣ 📜1981_abs_cache.csv
+ ┃ ┣ 📜1_abs_cache.csv
+ ┃ ┣ 📜1_res_cache.csv
+ ┃ ┗ 📜2541_abs_cache.csv
+ ┣ 📜README.md
+ ┣ 📜conda_requirements.yaml
  ┗ 📜main.py
 ```
 

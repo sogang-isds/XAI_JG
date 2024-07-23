@@ -1,6 +1,4 @@
-from codes import all_bm25_ad_search, all_bm25_res_search, jb_import_file, jb_use_files 
-# from jb_use_files import load_company_list
-import argparse
+import codes
 
 def main(args):
     type = args.type
@@ -9,9 +7,9 @@ def main(args):
     else:
         companies = 'all.txt'
     
-    comp = jb_use_files.load_company_list(companies)
+    comp = codes.DataCache.load_company_list(companies)
     if type == 'absolute' or type == 'abs':
-        all_bm25_ad_search.main(comp)
+        codes.GradioInterface(comp)
     elif type == 'relative' or type == 'rel':
         all_bm25_res_search.main(comp)
     else:

@@ -95,19 +95,6 @@ def generate_advice(selected_id):
     
     return cate_df, advice
 
-# def cache_data(selected_id):
-#     cache_file = os.path.join(cache_dir, f"{selected_id}_abs_cache.csv")
-    
-#     if os.path.exists(cache_file):
-#         cate_df = pd.read_csv(cache_file)
-#         advice = "캐시에서 불러온 데이터입니다."
-#     else:
-#         cate_df, advice = generate_advice(selected_id)
-#         cate_df.to_csv(cache_file, index=False)
-
-#     data_cache[selected_id] = (cate_df, advice)
-#     return [str(i) for i in cate_df.index], "데이터가 성공적으로 캐싱되었습니다."
-
 def cache_data(selected_id):
     cache_file = os.path.join(cache_dir, f"{selected_id}_abs_cache.csv")
     

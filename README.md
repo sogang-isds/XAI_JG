@@ -4,11 +4,6 @@
 
 ```
 📦demo_july_2024
- ┣ 📂__pycache__
- ┃ ┣ 📜all_bm25_ad_search.cpython-39.pyc
- ┃ ┣ 📜all_bm25_res_search.cpython-39.pyc
- ┃ ┣ 📜jb_import_file.cpython-39.pyc
- ┃ ┗ 📜jb_use_files.cpython-39.pyc
  ┣ 📂codes**(if you need to add some functions, add here as .py file and import in main)**
  ┃ ┣ 📂__pycache__
  ┃ ┃ ┣ 📜all_bm25_ad_search.cpython-39.pyc

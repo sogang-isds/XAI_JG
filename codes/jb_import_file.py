@@ -301,5 +301,4 @@ def get_jg_value(category, jg_dict):
 def replace_jg_value(jg_value, ref_dict):
     keys = jg_value.split(',')
     replaced_values = [ref_dict.get(key.strip(), key) for key in keys]
-    import pdb; pdb.set_trace
     return ', '.join(replaced_values)

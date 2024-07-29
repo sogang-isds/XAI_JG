@@ -85,7 +85,7 @@ class ABSLegalAdvisor:
         return res
 
     def generate_advice(self, selected_id):
-        input_jg, jg_sb_dict, ref_sb, idx_sb_dict, standard_jg_list, jg_category, rewritting_query = DataCache.load_data(selected_id)
+        input_jg, jg_sb_dict, ref_sb, idx_sb_dict, standard_jg_list, jg_category, rewritting_query, sb_law, sb_law_dict = DataCache.load_data(selected_id)
         first_result = self.process_data(selected_id, input_jg, rewritting_query, standard_jg_list, jg_category)
         
         cate_list = ['회사의 상호 및 명칭', '회사의 목적', '회사의 소재지', '회사의 공고방법', '회사가 발행할 주식의 총수', '회사가 액면주식을 발행하는 경우 1주의 금액', '회사의 설립시에 발행하는 주식의 총수', '발기인의 성명, 주소, 주민등록번호']

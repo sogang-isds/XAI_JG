@@ -226,6 +226,18 @@ The response should be in Korean, where given categories are all in Korean.
 
 
 def generate_label_2(model, jg, category_list, jg_category):
+    '''
+    상대적 기재사항인 경우, 카테고리를 한번 더 확인하는 함수
+
+    input:
+        - model: GPT 모델(gpt-4o, gpt-4o-mini 등)
+        - jg: 정관
+        - category_list: 카테고리 리스트
+        - jg_category: 카테고리 사전
+
+    output:
+        - res: 생성된 답변
+    '''
     category = f"""* {jg_category[category_list[0]]}
 * {jg_category[category_list[1]]}
 * {jg_category[category_list[2]]}
@@ -233,36 +245,39 @@ def generate_label_2(model, jg, category_list, jg_category):
 * {jg_category[category_list[4]]}
 * 관련 조항 없음"""
     sys_prompt = "You are a professional Korean Laywer. You must answer in json FORMAT."
-    user_prompt = """#EXAMPLE#
-#CATEGORY#
-* 감사위원회 설치
-* 최대주주 등의 주식의 합계로 감사 또는 사외이사가 아닌 감사위원회위원을 선임하거나 해임할 때 의결권 행사의 제한비율 인하
-* 이사회내 위원회의 설치
-* 이사회 의장의 선임
-* 이사회(청산인회)의 소집통지기간의 단축
-* 관련 조항 없음
-#######
+#     user_prompt = """#EXAMPLE#
+# #CATEGORY#
+# * 감사위원회 설치
+# * 최대주주 등의 주식의 합계로 감사 또는 사외이사가 아닌 감사위원회위원을 선임하거나 해임할 때 의결권 행사의 제한비율 인하
+# * 이사회내 위원회의 설치
+# * 이사회 의장의 선임
+# * 이사회(청산인회)의 소집통지기간의 단축
+# * 관련 조항 없음
+# #######
 
-[Articles of Incorporations]
-제40조(감사위원회의 구성) ① 회사는 감사에 갈음하여 제39조의 규정에 의한 감사위원회를 둔다. 
+# [Articles of Incorporations]
+# 제40조(감사위원회의 구성) ① 회사는 감사에 갈음하여 제39조의 규정에 의한 감사위원회를 둔다. 
 
-② 감사위원회는 3인 이상의 이사로 구성한다. 
+# ② 감사위원회는 3인 이상의 이사로 구성한다. 
 
-③ 위원의 3분의 2 이상은 사외이사이어야 하고, 사외이사가 아닌 위원은 「자본시장법」 제26조 제3항의 요건을 갖추어야 한다. 
+# ③ 위원의 3분의 2 이상은 사외이사이어야 하고, 사외이사가 아닌 위원은 「자본시장법」 제26조 제3항의 요건을 갖추어야 한다. 
 
-④ 감사위원회는 그 결의로 위원회를 대표할 자를 선정하여야 한다. 
+# ④ 감사위원회는 그 결의로 위원회를 대표할 자를 선정하여야 한다. 
 
-⑤ 감사위원의 임기는 1년으로 한다. 다만, 감사위원의 임기 만료 전 이사로서의 임기만료, 사임, 해임의 사유가 발생하는 경우에는 이사의 임기까지로 한다. 
+# ⑤ 감사위원의 임기는 1년으로 한다. 다만, 감사위원의 임기 만료 전 이사로서의 임기만료, 사임, 해임의 사유가 발생하는 경우에는 이사의 임기까지로 한다. 
 
-⑥ 감사위원회의 위원후보는 임원후보추천위원회에서 추천한다. 이 경우 위원 총수의 3분2이상의 찬성으로 의결한다.
-######
+# ⑥ 감사위원회의 위원후보는 임원후보추천위원회에서 추천한다. 이 경우 위원 총수의 3분2이상의 찬성으로 의결한다.
+# ######
 
-{{"category" : "감사위원회 설치#최대주주 등의 주식의 합계로 감사 또는 사외이사가 아닌 감사위원회위원을 선임하거나 해임할 때 의결권 행사의 제한비율 인하"}}
+# {{"category" : "감사위원회 설치#최대주주 등의 주식의 합계로 감사 또는 사외이사가 아닌 감사위원회위원을 선임하거나 해임할 때 의결권 행사의 제한비율 인하"}}
+# ######
+    user_prompt = """#RESPONSE FORMAT#
+{{"category" : ""}}
 ######
 
 #OBJECT#
 As a lawyer, you are required to determine which #CATEGORY# a given Article of Incorporation (AOI) falls under. The AOI may fall under one or more categories, or it may not fall under any category. However, the AOI can belong to a maximum of two categories. When deciding which category the AOI falls under, focus on the title.
-
+1
 If the AOI does not fall under any category, respond with '관련 조항 없음'. If the AOI falls under multiple categories, mention all applicable categories. When listing multiple categories, use '#' as the separator. Ensure that you use the exact names of the categories when responding. Follow the #RESPONSE FORMAT# for your answers.
 
 The response should be in Korean, where given categories are all in Korean.
@@ -302,3 +317,24 @@ def replace_jg_value(jg_value, ref_dict):
     keys = jg_value.split(',')
     replaced_values = [ref_dict.get(key.strip(), key) for key in keys]
     return ', '.join(replaced_values)
+
+def get_sb(article, sb_law_dict, data_dict):
+        '''
+        상법 조항을 참조하는 상법 시행령을 반환하는 함수
+
+        input:
+            - article: str, 정관 조항
+            - sb_law_dict: dict, 상법 조항 - 상법 시행령 매칭
+            - data_dict: dict, 상법 시행령 전문
+        
+        output:
+            - str, 검색된 상법 시행령 전문 (default: "\n")
+        '''
+        article_match = re.match(r'(제\d+조의?\d*)', article)
+        if article_match:
+            law_article = article_match.group(1)
+            sb_article = sb_law_dict.get(law_article)
+            if sb_article:
+                return data_dict.get(sb_article, "\n")
+        return "\n"
+    

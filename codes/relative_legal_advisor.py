@@ -75,7 +75,7 @@ class RELLegalAdvisor:
             filter_input_jg.append(re.sub(pattern, '', input_jg[str(i)])) 
 
         paragraph_vectors = open_vector(f"./data/company/{current_id}_paragrph_embedding.txt")
-        doc_vectors = open_vector("./data/embedding_category_rewriting_include_sb_0729.txt")
+        doc_vectors = open_vector("./data/embedding_category_rewriting_include_sb_all_gpt_0730.txt")
 
         search_index_list = getting_bm25_with_cosine_sim(corpus, filter_input_jg, paragraph_vectors, doc_vectors)
         result_list = [[], [], [], [], []]
@@ -129,12 +129,13 @@ class RELLegalAdvisor:
         query_list = []
 
         for i in range(len(first_result)):
+            # 절대적 기재사항인 경우에도 무관하게 그대로 적용해야 할지? -> 일단 nope.
             if i in standard_list:
                 continue
             query_list.append(first_result['정관'][i])
 
         total_paragraph_vector = open_vector(f"./data/company/{selected_id}_paragrph_embedding.txt")
-        doc_vectors = open_vector("./data/embedding_category_rewriting_include_sb_0729.txt")[8:]
+        doc_vectors = open_vector("./data/embedding_category_rewriting_include_sb_all_gpt_0730.txt")[8:]
         use_list = list(set(full_list) - set(standard_list))
         paragraph_vectors = total_paragraph_vector[use_list]
 

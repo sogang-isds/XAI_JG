@@ -42,7 +42,7 @@ class RELLegalAdvisor:
                 temperature=0.1
             )
             
-            results.append(res.choices[0].message["content"])
+            results.append(res.choices[0].message.content)
         
         df['적법성'], df['정관과 상법의 비교'], df['관련상법 존재 유무'], df['타 정관 조항'], df['총평'] = self.formatting_response(results)
 

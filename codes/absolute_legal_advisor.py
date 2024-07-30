@@ -21,7 +21,11 @@ class ABSLegalAdvisor:
         for i in range(len(input_jg)):
             filter_input_jg.append(remove_first_match(input_jg[str(i)], pattern))
         
-        paragraph_vectors = open_vector(f"./data/company/{current_id}_paragrph_embedding.txt")
+        try:
+            paragraph_vectors = open_vector(f"./data/company/{current_id}_paragrph_embedding.txt")
+        except:
+            paragraph_vectors = open_vector(f"./data/company/paragrph_embedding_{current_id}.txt")
+            
         doc_vectors = open_vector("./data/embedding_category_rewriting_include_sb_rel_gpt_0730.txt")
 
         search_index_list = getting_bm25_with_cosine_sim(corpus, filter_input_jg, paragraph_vectors, doc_vectors)

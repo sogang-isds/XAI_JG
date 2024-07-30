@@ -42,7 +42,7 @@ class RELLegalAdvisor:
                 temperature=0.1
             )
             
-            results.append(res.choices[0].message["content"])
+            results.append(res.choices[0].message.content)
         
         df['적법성'], df['정관과 상법의 비교'], df['관련상법 존재 유무'], df['타 정관 조항'], df['총평'] = self.formatting_response(results)
 
@@ -61,8 +61,12 @@ class RELLegalAdvisor:
         return zip(*final_res)
     
     def process_data(self, current_id, standard_jg_list, rewritting_query, jg_category):
-        with open(f"./data/company/{current_id}_list_jo.json", "r") as f:
-            input_jg = json.load(f)
+        try:
+            with open(f"./data/company/{current_id}_list_jo.json", "r") as f:
+                input_jg = json.load(f)
+        except:
+            with open(f"./data/company/list_jo_{current_id}.json", "r") as f:
+                input_jg = json.load(f)
 
         pattern = r'\s*제\d+조(?:의\d+)?\s*\('
         filter_input_jg = []
@@ -74,7 +78,11 @@ class RELLegalAdvisor:
         for i in range(len(input_jg)):
             filter_input_jg.append(re.sub(pattern, '', input_jg[str(i)])) 
 
-        paragraph_vectors = open_vector(f"./data/company/{current_id}_paragrph_embedding.txt")
+        try:
+            paragraph_vectors = open_vector(f"./data/company/{current_id}_paragraph_embedding.txt")
+        except:
+            paragraph_vectors = open_vector(f"./data/company/paragraph_embedding_{current_id}.txt")
+
         doc_vectors = open_vector("./data/embedding_category_rewriting_include_sb_all_gpt_0730.txt")
 
         search_index_list = getting_bm25_with_cosine_sim(corpus, filter_input_jg, paragraph_vectors, doc_vectors)
@@ -134,7 +142,11 @@ class RELLegalAdvisor:
                 continue
             query_list.append(first_result['정관'][i])
 
-        total_paragraph_vector = open_vector(f"./data/company/{selected_id}_paragrph_embedding.txt")
+        try:
+            total_paragraph_vector = open_vector(f"./data/company/{selected_id}_paragraph_embedding.txt")
+        except:
+            total_paragraph_vector = open_vector(f"./data/company/paragraph_embedding_{selected_id}.txt")
+
         doc_vectors = open_vector("./data/embedding_category_rewriting_include_sb_all_gpt_0730.txt")[8:]
         use_list = list(set(full_list) - set(standard_list))
         paragraph_vectors = total_paragraph_vector[use_list]

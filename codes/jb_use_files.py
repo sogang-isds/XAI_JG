@@ -20,8 +20,12 @@ class DataCache:
             jg_category: dict, 카테고리 태깅
             rewritting_query: pd.DataFrame, 카테고리 태깅
         '''
-        with open(f"./data/company/{current_id}_list_jo.json", "r") as f:
-            input_jg = json.load(f)
+        try:
+            with open(f"./data/company/{current_id}_list_jo.json", "r") as f:
+                input_jg = json.load(f)
+        except:
+            with open(f"./data/company/list_jo_{current_id}.json", "r") as f:
+                input_jg = json.load(f)
         with open("./data/기재사항_final.json", "r") as f:
             jg_sb_dict = json.load(f)
         with open("./data/sangbub_jo_prompt.json", "r") as f:

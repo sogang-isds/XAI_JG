@@ -234,7 +234,7 @@ dependencies:
       - nvidia-nccl-cu12==2.20.5
       - nvidia-nvjitlink-cu12==12.5.40
       - nvidia-nvtx-cu12==12.1.105
-      - openai==0.28.0
+      - openai==1.13.3
       - orjson==3.10.6
       - overrides==7.7.0
       - pandocfilters==1.5.1

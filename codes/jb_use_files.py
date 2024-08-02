@@ -34,14 +34,14 @@ class DataCache:
             idx_sb_dict = json.load(f)
         with open("./data/standard_large_list_jo.json", "r") as f:
             standard_jg_list = json.load(f)
-        with open("./data/category_rewriting_include_sb_rel_gpt_0730.json", "r") as f:
+        with open("./data/category_rewriting_include_sb_rel_gpt_0802.json", "r") as f:
             jg_category = json.load(f)
         with open("./data/law_articles.json", "r") as f:
             sb_law = json.load(f)
         with open("./data/matched_laws.json", "r") as f:
             sb_law_dict = json.load(f)
 
-        rewritting_query = pd.read_csv("./data/category_rewriting_include_sb_rel_gpt_0730.csv")
+        rewritting_query = pd.read_csv("./data/category_rewriting_include_sb_rel_gpt_0802.csv")
 
         return input_jg, jg_sb_dict, ref_sb, idx_sb_dict, standard_jg_list, jg_category, rewritting_query, sb_law, sb_law_dict
 

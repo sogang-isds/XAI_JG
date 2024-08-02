@@ -26,7 +26,7 @@ class ABSLegalAdvisor:
         except:
             paragraph_vectors = open_vector(f"./data/company/paragrph_embedding_{current_id}.txt")
             
-        doc_vectors = open_vector("./data/embedding_category_rewriting_include_sb_rel_gpt_0730.txt")
+        doc_vectors = open_vector("./data/embedding_category_rewriting_include_sb_rel_gpt_0802.txt")
 
         search_index_list = getting_bm25_with_cosine_sim(corpus, filter_input_jg, paragraph_vectors, doc_vectors)
         result_list = [[], [], [], [], []]

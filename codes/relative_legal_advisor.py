@@ -83,7 +83,7 @@ class RELLegalAdvisor:
         except:
             paragraph_vectors = open_vector(f"./data/company/paragraph_embedding_{current_id}.txt")
 
-        doc_vectors = open_vector("./data/embedding_category_rewriting_include_sb_all_gpt_0730.txt")
+        doc_vectors = open_vector("./data/embedding_category_rewriting_include_sb_all_gpt_0802.txt")
 
         search_index_list = getting_bm25_with_cosine_sim(corpus, filter_input_jg, paragraph_vectors, doc_vectors)
         result_list = [[], [], [], [], []]
@@ -147,7 +147,7 @@ class RELLegalAdvisor:
         except:
             total_paragraph_vector = open_vector(f"./data/company/paragraph_embedding_{selected_id}.txt")
 
-        doc_vectors = open_vector("./data/embedding_category_rewriting_include_sb_all_gpt_0730.txt")[8:]
+        doc_vectors = open_vector("./data/embedding_category_rewriting_include_sb_all_gpt_0802.txt")[8:]
         use_list = list(set(full_list) - set(standard_list))
         paragraph_vectors = total_paragraph_vector[use_list]
 

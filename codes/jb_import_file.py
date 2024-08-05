@@ -319,22 +319,28 @@ def replace_jg_value(jg_value, ref_dict):
     return ', '.join(replaced_values)
 
 def get_sb(article, sb_law_dict, data_dict):
-        '''
-        상법 조항을 참조하는 상법 시행령을 반환하는 함수
+    '''
+    상법 조항을 참조하는 상법 시행령을 반환하는 함수
 
-        input:
-            - article: str, 정관 조항
-            - sb_law_dict: dict, 상법 조항 - 상법 시행령 매칭
-            - data_dict: dict, 상법 시행령 전문
-        
-        output:
-            - str, 검색된 상법 시행령 전문 (default: "\n")
-        '''
-        article_match = re.match(r'(제\d+조의?\d*)', article)
-        if article_match:
-            law_article = article_match.group(1)
-            sb_article = sb_law_dict.get(law_article)
-            if sb_article:
-                return data_dict.get(sb_article, "\n")
+    input:
+        - article: str, 정관 조항
+        - sb_law_dict: dict, 상법 조항 - 상법 시행령 매칭
+        - data_dict: dict, 상법 시행령 전문
+
+    output:
+        - str, 검색된 상법 시행령 전문 (default: "\n")
+    '''
+    articles = re.findall(r'(제\d+조의?\d*)', article)
+    if not articles:
         return "\n"
+
+    sb_contents = []
+    for law_article in articles:
+        sb_article = sb_law_dict.get(law_article)
+        if sb_article:
+            sb_content = data_dict.get(sb_article, "\n")
+            if sb_content != "\n":
+                sb_contents.append(sb_content)
+
+    return "\n".join(sb_contents) if sb_contents else "\n"
     

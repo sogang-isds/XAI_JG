@@ -10,6 +10,5 @@ textpattern/
 HISTORY.txt
 README.txt
 *.pyc
-*.ipynb
 *999*
 venv/

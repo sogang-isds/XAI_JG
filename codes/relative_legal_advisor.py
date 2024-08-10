@@ -184,16 +184,8 @@ class RELLegalAdvisor:
             if match:
                 ref_sb_dict[match.group(1)] = line
 
-        data_dict = {}
-        for entry in sb_law:
-            match = re.match(r'(제\d+조의?\d*)', entry)
-            if match:
-                article = match.group(1)
-                content = entry
-                data_dict[article] = content
-
         res_df['상법'] = res_df['상법'].apply(lambda x: replace_jg_value(x, ref_sb_dict))
-        res_df['상법시행령'] = res_df['상법'].apply(lambda x: get_sb(x, sb_law_dict, data_dict))
+         res_df['상법시행령'] = res_df['상법'].apply(lambda x: find_law_content(map_law_to_sb_dict(extract_clause_number(x)), sb_law))
         final_df = self.res_advice(res_df)
 
         final_df.to_csv(cache_file, index=False)

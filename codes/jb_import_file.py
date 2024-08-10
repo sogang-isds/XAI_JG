@@ -318,21 +318,33 @@ def replace_jg_value(jg_value, ref_dict):
     replaced_values = [ref_dict.get(key.strip(), key) for key in keys]
     return ', '.join(replaced_values)
 
-def get_sb(article, sb_law_dict, data_dict):
-    '''
-    상법 조항을 참조하는 상법 시행령을 반환하는 함수
+## 상법 조항을 참조하는 상법 시행령을 반환하는 함수
 
-    input:
-        - article: str, 정관 조항
-        - sb_law_dict: dict, 상법 조항 - 상법 시행령 매칭
-        - data_dict: dict, 상법 시행령 전문
+with open('"./data/matched_laws.json", "r"') as f:
+    sb_law_dict = json.load(f)
+    
+def extract_clause_number(text):
+    match = re.search(r'제\d+조의?\d*', text)
+    return match.group(0) if match else None
 
-    output:
-        - str, 검색된 상법 시행령 전문 (default: "\n")
-    '''
-    articles = re.findall(r'(제\d+조의?\d*)', article)
-    if not articles:
+def map_law_to_sb_dict(law_clause):
+    if law_clause is None:
+        return []
+    matching_keys = []
+    for key, value in sb_law_dict.items():
+        if law_clause in value.split(', '):
+            matching_keys.append(key)
+    return matching_keys
+
+def find_law_content(law_articles, data):
+    if not law_articles:
         return "\n"
+    content_list = []
+    for law_article in law_articles:
+        for item in data:
+            if item.startswith(law_article):
+                content_list.append(item)
+    return "\n\n".join(content_list) if content_list else "\n"
 
     sb_contents = []
     for law_article in articles:

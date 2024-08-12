@@ -22,11 +22,12 @@ class ABSLegalAdvisor:
             filter_input_jg.append(remove_first_match(input_jg[str(i)], pattern))
         
         try:
-            paragraph_vectors = open_vector(f"./data/company/{current_id}_paragrph_embedding.txt")
-        except:
-            paragraph_vectors = open_vector(f"./data/company/paragrph_embedding_{current_id}.txt")
+            paragraph_vectors = open_vector(os.path.join(APP_ROOT, f"data/company/{current_id}_paragraph_embedding.txt"))
+        except Exception as e:
+            print(e)
+            paragraph_vectors = open_vector(os.path.join(APP_ROOT, f"data/company/paragraph_embedding_{current_id}.txt"))
             
-        doc_vectors = open_vector("./data/embedding_category_rewriting_include_sb_rel_gpt_0802.txt")
+        doc_vectors = open_vector(os.path.join(APP_ROOT, "data/embedding_category_rewriting_include_sb_rel_gpt_0802.txt"))
 
         search_index_list = getting_bm25_with_cosine_sim(corpus, filter_input_jg, paragraph_vectors, doc_vectors)
         result_list = [[], [], [], [], []]

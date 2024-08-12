@@ -62,10 +62,10 @@ class RELLegalAdvisor:
     
     def process_data(self, current_id, standard_jg_list, rewritting_query, jg_category):
         try:
-            with open(f"./data/company/{current_id}_list_jo.json", "r") as f:
+            with open(os.path.join(APP_ROOT, f"data/company/{current_id}_list_jo.json", "r")) as f:
                 input_jg = json.load(f)
         except:
-            with open(f"./data/company/list_jo_{current_id}.json", "r") as f:
+            with open(os.path.join(APP_ROOT, f"data/company/list_jo_{current_id}.json", "r")) as f:
                 input_jg = json.load(f)
 
         pattern = r'\s*제\d+조(?:의\d+)?\s*\('
@@ -79,11 +79,11 @@ class RELLegalAdvisor:
             filter_input_jg.append(re.sub(pattern, '', input_jg[str(i)])) 
 
         try:
-            paragraph_vectors = open_vector(f"./data/company/{current_id}_paragraph_embedding.txt")
+            paragraph_vectors = open_vector(os.path.join(APP_ROOT, f"data/company/{current_id}_paragraph_embedding.txt"))
         except:
-            paragraph_vectors = open_vector(f"./data/company/paragraph_embedding_{current_id}.txt")
+            paragraph_vectors = open_vector(os.path.jion(APP_ROOT, f"data/company/paragraph_embedding_{current_id}.txt"))
 
-        doc_vectors = open_vector("./data/embedding_category_rewriting_include_sb_all_gpt_0802.txt")
+        doc_vectors = open_vector(os.path.join(APP_ROOT, "data/embedding_category_rewriting_include_sb_all_gpt_0802.txt"))
 
         search_index_list = getting_bm25_with_cosine_sim(corpus, filter_input_jg, paragraph_vectors, doc_vectors)
         result_list = [[], [], [], [], []]
@@ -143,11 +143,11 @@ class RELLegalAdvisor:
             query_list.append(first_result['정관'][i])
 
         try:
-            total_paragraph_vector = open_vector(f"./data/company/{selected_id}_paragraph_embedding.txt")
+            total_paragraph_vector = open_vector(os.path.join(APP_ROOT, f"data/company/{selected_id}_paragraph_embedding.txt"))
         except:
-            total_paragraph_vector = open_vector(f"./data/company/paragraph_embedding_{selected_id}.txt")
+            total_paragraph_vector = open_vector(os.path.join(APP_ROOT, f"data/company/paragraph_embedding_{selected_id}.txt"))
 
-        doc_vectors = open_vector("./data/embedding_category_rewriting_include_sb_all_gpt_0802.txt")[8:]
+        doc_vectors = open_vector(os.path.join(APP_ROOT, "data/embedding_category_rewriting_include_sb_all_gpt_0802.txt"))[8:]
         use_list = list(set(full_list) - set(standard_list))
         paragraph_vectors = total_paragraph_vector[use_list]
 

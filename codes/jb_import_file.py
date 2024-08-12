@@ -1,3 +1,4 @@
+import os
 import re
 import openai
 import numpy as np
@@ -6,6 +7,8 @@ from rank_bm25 import BM25Okapi
 from transformers import AutoTokenizer
 from sklearn.preprocessing import MinMaxScaler
 from sklearn.metrics.pairwise import cosine_similarity
+
+from common import APP_ROOT
 
 def txt_to_json(file_content):
     '''
@@ -320,7 +323,7 @@ def replace_jg_value(jg_value, ref_dict):
 
 ## 상법 조항을 참조하는 상법 시행령을 반환하는 함수
 
-with open('"./data/matched_laws.json", "r"') as f:
+with open(os.path.join(APP_ROOT, "data/matched_laws.json"), "r") as f:
     sb_law_dict = json.load(f)
     
 def extract_clause_number(text):

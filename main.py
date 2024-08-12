@@ -14,7 +14,7 @@ def main(args):
 
     if type == 'absolute' or type == 'abs' or type == 'relative' or type == 'rel':
         interface = codes.GradioInterface(output_dir, type)
-        interface.create_interface(comp)
+        interface.create_interface(comp, type)
     else:
         print('Invalid type')
         return

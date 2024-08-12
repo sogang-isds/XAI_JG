@@ -12,10 +12,18 @@ class GradioInterface:
             raise ValueError("Invalid type. Use 'rel' for relative or 'abs' for absolute.")
         self.data_cache = {}
 
-    def create_interface(self, ids):
+    def create_interface(self, ids, type):
         with gr.Blocks() as iface:
-            selected_id = gr.Dropdown(choices=ids, label="Select ID, 다른 회사 ID를 선택하면 처리 시간이 초기화 됩니다.")
-            index_dropdown = gr.Dropdown(label="Select Index")
+            if type == 'rel' or type == 'relative':
+                title = '상대적 기재사항'
+            elif type == 'abs' or type == 'absolute':
+                title = '절대적 기재사항'
+            else:
+                title = 'N/A'
+            gr.Markdown(f'# 생성형 AI 기반 정관 검토({title})')
+            
+            selected_id = gr.Dropdown(choices=ids, label="Select ID(회사 정관 선택)", info="다른 회사 ID를 선택하면 처리 시간이 초기화 됩니다.")
+            index_dropdown = gr.Dropdown(label="Select Index(조항 번호 선택)")
 
             with gr.Row():
                 with gr.Column():
@@ -27,7 +35,7 @@ class GradioInterface:
             selected_id.change(fn=self.update_indices, inputs=selected_id, outputs=[index_dropdown, result_text])
             index_dropdown.change(fn=self.advisor.display_results, inputs=[selected_id, index_dropdown], outputs=[result_text, law_text, advice_text])
 
-        iface.launch(share=True)
+        iface.launch(share=False, server_name='0.0.0.0')
         
     def update_indices(self, selected_id):
         indices, messages = self.advisor.cache_data(selected_id)

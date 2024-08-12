@@ -14,15 +14,15 @@
  ┣ 📂data(common datas such as commercial law, std AoI, and their embedding vectors)
  ┃ ┣ 📂company(add json and embedding vectors for other companies)
  ┃ ┃ ┣ 📜1149_list_jo.json
- ┃ ┃ ┣ 📜1149_paragrph_embedding.txt
+ ┃ ┃ ┣ 📜1149_paragraph_embedding.txt
  ┃ ┃ ┣ 📜1981_list_jo.json
- ┃ ┃ ┣ 📜1981_paragrph_embedding.txt
+ ┃ ┃ ┣ 📜1981_paragraph_embedding.txt
  ┃ ┃ ┣ 📜1_list_jo.json
- ┃ ┃ ┣ 📜1_paragrph_embedding.txt
+ ┃ ┃ ┣ 📜1_paragraph_embedding.txt
  ┃ ┃ ┣ 📜2541_list_jo.json
- ┃ ┃ ┣ 📜2541_paragrph_embedding.txt
+ ┃ ┃ ┣ 📜2541_paragraph_embedding.txt
  ┃ ┃ ┣ 📜999_list_jo.json
- ┃ ┃ ┗ 📜999_paragrph_embedding.txt
+ ┃ ┃ ┗ 📜999_paragraph_embedding.txt
  ┃ ┣ 📜all.txt
  ┃ ┣ 📜category_rewriting_include_sb_rel_gpt_0715.csv
  ┃ ┣ 📜category_rewriting_include_sb_rel_gpt_0715_copy.json

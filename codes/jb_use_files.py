@@ -2,6 +2,8 @@ import os
 import json
 import pandas as pd
 
+from common import APP_ROOT
+
 class DataCache:
     @staticmethod
     def load_data(current_id):
@@ -21,27 +23,27 @@ class DataCache:
             rewritting_query: pd.DataFrame, 카테고리 태깅
         '''
         try:
-            with open(f"./data/company/{current_id}_list_jo.json", "r") as f:
+            with open(os.path.join(APP_ROOT, f"data/company/{current_id}_list_jo.json"), "r") as f:
                 input_jg = json.load(f)
         except:
-            with open(f"./data/company/list_jo_{current_id}.json", "r") as f:
+            with open(os.path.join(APP_ROOT, f"data/company/list_jo_{current_id}.json"), "r") as f:
                 input_jg = json.load(f)
-        with open("./data/기재사항_final.json", "r") as f:
+        with open(os.path.join(APP_ROOT, "data/기재사항_final.json"), "r") as f:
             jg_sb_dict = json.load(f)
-        with open("./data/sangbub_jo_prompt.json", "r") as f:
+        with open(os.path.join(APP_ROOT, "data/sangbub_jo_prompt.json"), "r") as f:
             ref_sb = json.load(f)
-        with open("./data/sb_name_index.json", "r") as f:
+        with open(os.path.join(APP_ROOT, "data/sb_name_index.json"), "r") as f:
             idx_sb_dict = json.load(f)
-        with open("./data/standard_large_list_jo.json", "r") as f:
+        with open(os.path.join(APP_ROOT, "data/standard_large_list_jo.json"), "r") as f:
             standard_jg_list = json.load(f)
-        with open("./data/category_rewriting_include_sb_rel_gpt_0802.json", "r") as f:
+        with open(os.path.join(APP_ROOT, "data/category_rewriting_include_sb_rel_gpt_0802.json"), "r") as f:
             jg_category = json.load(f)
-        with open("./data/law_articles.json", "r") as f:
+        with open(os.path.join(APP_ROOT, "data/law_articles.json"), "r") as f:
             sb_law = json.load(f)
-        with open("./data/matched_laws.json", "r") as f:
+        with open(os.path.join(APP_ROOT, "data/matched_laws.json"), "r") as f:
             sb_law_dict = json.load(f)
 
-        rewritting_query = pd.read_csv("./data/category_rewriting_include_sb_rel_gpt_0802.csv")
+        rewritting_query = pd.read_csv(os.path.join(APP_ROOT, "data/category_rewriting_include_sb_rel_gpt_0802.csv"))
 
         return input_jg, jg_sb_dict, ref_sb, idx_sb_dict, standard_jg_list, jg_category, rewritting_query, sb_law, sb_law_dict
 

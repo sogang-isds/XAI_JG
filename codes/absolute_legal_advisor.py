@@ -23,8 +23,7 @@ class ABSLegalAdvisor:
         
         try:
             paragraph_vectors = open_vector(os.path.join(APP_ROOT, f"data/company/{current_id}_paragraph_embedding.txt"))
-        except Exception as e:
-            print(e)
+        except FileNotFoundError:
             paragraph_vectors = open_vector(os.path.join(APP_ROOT, f"data/company/paragraph_embedding_{current_id}.txt"))
             
         doc_vectors = open_vector(os.path.join(APP_ROOT, "data/embedding_category_rewriting_include_sb_all_gpt_0802.txt"))

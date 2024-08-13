@@ -144,7 +144,7 @@ class RELLegalAdvisor:
 
         try:
             total_paragraph_vector = open_vector(os.path.join(APP_ROOT, f"data/company/{selected_id}_paragraph_embedding.txt"))
-        except:
+        except FileNotFoundError:
             total_paragraph_vector = open_vector(os.path.join(APP_ROOT, f"data/company/paragraph_embedding_{selected_id}.txt"))
 
         doc_vectors = open_vector(os.path.join(APP_ROOT, "data/embedding_category_rewriting_include_sb_all_gpt_0802.txt"))[8:]

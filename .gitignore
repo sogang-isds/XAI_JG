@@ -15,6 +15,7 @@ README.txt
 *.pyc
 *999*
 venv/
+data_cache/
 
 
 ### JupyterNotebooks template

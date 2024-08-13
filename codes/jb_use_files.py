@@ -4,10 +4,11 @@ import pandas as pd
 
 from common import APP_ROOT
 
+
 class DataCache:
     @staticmethod
     def load_data(current_id):
-        '''
+        """
         회사에 따라 새로운 파일을 업로드 하는 경우, 해당 파일 및 공통 사용 파일을 불러오는 함수
 
         input:
@@ -21,12 +22,16 @@ class DataCache:
             standard_jg_list: dict, 정관 데이터
             jg_category: dict, 카테고리 태깅
             rewritting_query: pd.DataFrame, 카테고리 태깅
-        '''
+        """
         try:
-            with open(os.path.join(APP_ROOT, f"data/company/{current_id}_list_jo.json"), "r") as f:
+            with open(
+                os.path.join(APP_ROOT, f"data/company/{current_id}_list_jo.json"), "r"
+            ) as f:
                 input_jg = json.load(f)
         except:
-            with open(os.path.join(APP_ROOT, f"data/company/list_jo_{current_id}.json"), "r") as f:
+            with open(
+                os.path.join(APP_ROOT, f"data/company/list_jo_{current_id}.json"), "r"
+            ) as f:
                 input_jg = json.load(f)
         with open(os.path.join(APP_ROOT, "data/기재사항_final.json"), "r") as f:
             jg_sb_dict = json.load(f)
@@ -36,36 +41,54 @@ class DataCache:
             idx_sb_dict = json.load(f)
         with open(os.path.join(APP_ROOT, "data/standard_large_list_jo.json"), "r") as f:
             standard_jg_list = json.load(f)
-        with open(os.path.join(APP_ROOT, "data/category_rewriting_include_sb_rel_gpt_0802.json"), "r") as f:
+        with open(
+            os.path.join(
+                APP_ROOT, "data/category_rewriting_include_sb_rel_gpt_0802.json"
+            ),
+            "r",
+        ) as f:
             jg_category = json.load(f)
         with open(os.path.join(APP_ROOT, "data/law_articles.json"), "r") as f:
             sb_law = json.load(f)
         with open(os.path.join(APP_ROOT, "data/matched_laws.json"), "r") as f:
             sb_law_dict = json.load(f)
 
-        rewritting_query = pd.read_csv(os.path.join(APP_ROOT, "data/category_rewriting_include_sb_rel_gpt_0802.csv"))
+        rewritting_query = pd.read_csv(
+            os.path.join(
+                APP_ROOT, "data/category_rewriting_include_sb_rel_gpt_0802.csv"
+            )
+        )
 
-        return input_jg, jg_sb_dict, ref_sb, idx_sb_dict, standard_jg_list, jg_category, rewritting_query, sb_law, sb_law_dict
-
+        return (
+            input_jg,
+            jg_sb_dict,
+            ref_sb,
+            idx_sb_dict,
+            standard_jg_list,
+            jg_category,
+            rewritting_query,
+            sb_law,
+            sb_law_dict,
+        )
 
     @staticmethod
     def load_company_list(companies=str):
-        '''
+        """
         주어진 회사 리스트를 불러오는 함수
         input:
             companies: str, 회사 리스트 (ex: 1,1149,1981,2541)
 
         output:
             comp: list, 회사 리스트의 각 줄을 저장한 리스트
-        '''
+        """
         comp = []
 
-        if companies == 'all.txt':
+        if companies == "all.txt":
             with open(f"./data/{companies}", "r") as f:
                 for line in f:
                     comp.append(line.strip())
         else:
-            comp = companies.split(',')
+            comp = companies.split(",")
         return comp
 
     @staticmethod

@@ -1,9 +1,9 @@
 import json
 import pandas as pd
-import openai
 import os
 from .jb_use_files import *
 from .jb_import_file import *
+
 
 class ABSLegalAdvisor:
     def __init__(self, cache_dir):
@@ -11,26 +11,43 @@ class ABSLegalAdvisor:
         self.data_cache = {}
         os.makedirs(self.cache_dir, exist_ok=True)
 
-    def process_data(self, current_id, input_jg, rewritting_query, standard_jg_list, jg_category):
+    def process_data(
+        self, current_id, input_jg, rewritting_query, standard_jg_list, jg_category
+    ):
         filter_input_jg = []
-        pattern = r'\s*제\d+조(?:의\d+)?\s*\('
+        pattern = r"\s*제\d+조(?:의\d+)?\s*\("
         standard_idx_list = [0, 1, 2, 3, 5, 6, 7, 53]
         corpus = [standard_jg_list[str(i)] for i in standard_idx_list]
-        corpus += list(rewritting_query['generated 조항'])
-        
+        corpus += list(rewritting_query["generated 조항"])
+
         for i in range(len(input_jg)):
             filter_input_jg.append(remove_first_match(input_jg[str(i)], pattern))
-        
-        try:
-            paragraph_vectors = open_vector(os.path.join(APP_ROOT, f"data/company/{current_id}_paragraph_embedding.txt"))
-        except FileNotFoundError:
-            paragraph_vectors = open_vector(os.path.join(APP_ROOT, f"data/company/paragraph_embedding_{current_id}.txt"))
-            
-        doc_vectors = open_vector(os.path.join(APP_ROOT, "data/embedding_category_rewriting_include_sb_all_gpt_0802.txt"))
 
-        search_index_list = getting_bm25_with_cosine_sim(corpus, filter_input_jg, paragraph_vectors, doc_vectors)
+        try:
+            paragraph_vectors = open_vector(
+                os.path.join(
+                    APP_ROOT, f"data/company/{current_id}_paragraph_embedding.txt"
+                )
+            )
+        except FileNotFoundError:
+            paragraph_vectors = open_vector(
+                os.path.join(
+                    APP_ROOT, f"data/company/paragraph_embedding_{current_id}.txt"
+                )
+            )
+
+        doc_vectors = open_vector(
+            os.path.join(
+                APP_ROOT,
+                "data/embedding_category_rewriting_include_sb_all_gpt_0802.txt",
+            )
+        )
+
+        search_index_list = getting_bm25_with_cosine_sim(
+            corpus, filter_input_jg, paragraph_vectors, doc_vectors
+        )
         result_list = [[], [], [], [], []]
-        
+
         for tmp_list in search_index_list:
             for i in range(5):
                 result_list[i].append(corpus[tmp_list[i]])
@@ -39,19 +56,16 @@ class ABSLegalAdvisor:
         for i in range(len(result_list[0])):
             tmp_idx_list = [result_list[j][i] for j in range(5)]
             category_list.append(tmp_idx_list)
-        
+
         res_list = []
         list_jo = [input_jg[str(i)] for i in input_jg]
 
         for idx, i in enumerate(list_jo):
-            tmp_result = generate_label('gpt-4o', i, category_list[idx], jg_category)
+            tmp_result = generate_label("gpt-4o", i, category_list[idx], jg_category)
             result_json = json.loads(tmp_result)
-            res_list.append(result_json['category'])  
+            res_list.append(result_json["category"])
 
-        first_result = pd.DataFrame({
-            '정관': list_jo,
-            'Category': res_list
-        })
+        first_result = pd.DataFrame({"정관": list_jo, "Category": res_list})
 
         return first_result
 
@@ -59,7 +73,7 @@ class ABSLegalAdvisor:
         df_text = ""
         for index, row in cate_df.iterrows():
             df_text += f"index: {index}\n정관 조항: {row['정관']}\n"
-        
+
         prompt = f"""#Category#
 [items]:
 {df_text}
@@ -89,37 +103,57 @@ class ABSLegalAdvisor:
         return res
 
     def generate_advice(self, selected_id):
-        input_jg, jg_sb_dict, ref_sb, idx_sb_dict, standard_jg_list, jg_category, rewritting_query, sb_law, sb_law_dict = DataCache.load_data(selected_id)
-        first_result = self.process_data(selected_id, input_jg, rewritting_query, standard_jg_list, jg_category)
-        
-        cate_list = ['회사의 상호 및 명칭', '회사의 목적', '회사의 소재지', '회사의 공고방법', '회사가 발행할 주식의 총수', '회사가 액면주식을 발행하는 경우 1주의 금액', '회사의 설립시에 발행하는 주식의 총수', '발기인의 성명, 주소, 주민등록번호']
+        (
+            input_jg,
+            jg_sb_dict,
+            ref_sb,
+            idx_sb_dict,
+            standard_jg_list,
+            jg_category,
+            rewritting_query,
+            sb_law,
+            sb_law_dict,
+        ) = DataCache.load_data(selected_id)
+        first_result = self.process_data(
+            selected_id, input_jg, rewritting_query, standard_jg_list, jg_category
+        )
+
+        cate_list = [
+            "회사의 상호 및 명칭",
+            "회사의 목적",
+            "회사의 소재지",
+            "회사의 공고방법",
+            "회사가 발행할 주식의 총수",
+            "회사가 액면주식을 발행하는 경우 1주의 금액",
+            "회사의 설립시에 발행하는 주식의 총수",
+            "발기인의 성명, 주소, 주민등록번호",
+        ]
 
         cate_df = pd.DataFrame(columns=first_result.columns)
-        for idx, i in enumerate(first_result['Category']):
-            categories = i.split('#')
+        for idx, i in enumerate(first_result["Category"]):
+            categories = i.split("#")
             for category in categories:
                 if category in cate_list:
                     cate_df.loc[len(cate_df)] = first_result.loc[idx]
-        
+
         advice = self.ad_advice(cate_df)
-        
+
         return cate_df, advice
 
     def cache_data(self, selected_id):
         cache_file = os.path.join(self.cache_dir, f"{selected_id}_abs_cache.csv")
-        
-        
+
         if os.path.exists(cache_file):
             cache_df = pd.read_csv(cache_file)
-            advice = cache_df.at[0, 'advice']
-            cate_df = cache_df.drop(columns=['advice'])
+            advice = cache_df.at[0, "advice"]
+            cate_df = cache_df.drop(columns=["advice"])
         else:
             cate_df, advice = self.generate_advice(selected_id)
             cache_df = cate_df.copy()
-            cache_df['advice'] = advice
+            cache_df["advice"] = advice
             cache_df.to_csv(cache_file, index=False)
 
-        #고정값: 상법 제289조
+        # 고정값: 상법 제289조
         law_text = DataCache.get_law_text()
         self.data_cache[selected_id] = (cate_df, law_text, advice)
         return [str(i) for i in cate_df.index], "데이터가 성공적으로 캐싱되었습니다."
@@ -129,11 +163,17 @@ class ABSLegalAdvisor:
             cate_df, law_text, advice = self.data_cache[selected_id]
             final_df = cate_df.copy()
             selected_index = int(selected_index)  # Ensure the index is an integer
-            
+
             if selected_index in final_df.index:
                 selected_row = final_df.loc[selected_index]
-                return selected_row['정관'], law_text, advice
+                return selected_row["정관"], law_text, advice
             else:
-                return "선택된 인덱스가 유효하지 않습니다.", "변호사 조언을 생성할 수 없습니다."
+                return (
+                    "선택된 인덱스가 유효하지 않습니다.",
+                    "변호사 조언을 생성할 수 없습니다.",
+                )
         else:
-            return "선택된 ID에 대한 데이터가 없습니다.", "변호사 조언을 생성할 수 없습니다."
+            return (
+                "선택된 ID에 대한 데이터가 없습니다.",
+                "변호사 조언을 생성할 수 없습니다.",
+            )

@@ -1,6 +1,18 @@
 import codes
 import argparse
 
+TYPE_RELATIVE = "rel"
+TYPE_ABSOLUTE = "abs"
+
+
+def check_type(type):
+    if type == "rel" or type == "relative":
+        return TYPE_RELATIVE
+    elif type == "abs" or type == "absolute":
+        return TYPE_ABSOLUTE
+    else:
+        return None
+
 
 def main(args):
     type = args.type
@@ -13,7 +25,7 @@ def main(args):
 
     comp = codes.DataCache.load_company_list(companies)
 
-    if type == "absolute" or type == "abs" or type == "relative" or type == "rel":
+    if check_type(type) is not None:
         interface = codes.GradioInterface(output_dir, type)
         interface.create_interface(comp, type)
     else:

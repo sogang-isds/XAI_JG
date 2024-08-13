@@ -2,30 +2,15 @@ import os
 import gradio as gr
 
 from common import APP_ROOT
+from main import TYPE_ABSOLUTE, TYPE_RELATIVE, check_type
 from .relative_legal_advisor import RELLegalAdvisor
 from .absolute_legal_advisor import ABSLegalAdvisor
-
-TYPE_RELATIVE = "rel"
-TYPE_ABSOLUTE = "abs"
-
-
-def check_type(type):
-    if type == "rel" or type == "relative":
-        return TYPE_RELATIVE
-    elif type == "abs" or type == "absolute":
-        return TYPE_ABSOLUTE
-    else:
-        return None
 
 
 class GradioInterface:
     def __init__(self, cache_dir, type):
         type_name = check_type(type)
-        if type_name is None:
-            raise ValueError(
-                "Invalid type. Use 'rel' for relative or 'abs' for absolute."
-            )
-
+        
         self.advisor = None
         self.cache_dir = cache_dir
         self.type = type_name

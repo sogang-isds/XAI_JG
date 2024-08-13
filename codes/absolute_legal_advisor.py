@@ -145,6 +145,7 @@ class ABSLegalAdvisor:
 
         if os.path.exists(cache_file):
             cache_df = pd.read_csv(cache_file)
+            # 절대적 기재사항에서는 advice 내용이 모두 같아서 1개만 가져옴
             advice = cache_df.at[0, "advice"]
             cate_df = cache_df.drop(columns=["advice"])
         else:

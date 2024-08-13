@@ -78,12 +78,12 @@ class RELLegalAdvisor:
     def process_data(self, current_id, standard_jg_list, rewritting_query, jg_category):
         try:
             with open(
-                os.path.join(APP_ROOT, f"data/company/{current_id}_list_jo.json", "r")
+                os.path.join(APP_ROOT, f"data/company/{current_id}_list_jo.json"), "r"
             ) as f:
                 input_jg = json.load(f)
         except:
             with open(
-                os.path.join(APP_ROOT, f"data/company/list_jo_{current_id}.json", "r")
+                os.path.join(APP_ROOT, f"data/company/list_jo_{current_id}.json"), "r"
             ) as f:
                 input_jg = json.load(f)
 

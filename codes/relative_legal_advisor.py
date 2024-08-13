@@ -5,7 +5,7 @@ import os
 import pandas as pd
 import openai
 
-from codes.llm import get_embedding
+from codes.llm import get_embeddings
 from utils.utils import load_json
 from .jb_import_file import *
 from .jb_use_files import *
@@ -59,10 +59,8 @@ class RELLegalAdvisor:
             paragraph_vectors = pickle.load(open(self.vector_file, "rb"))
             return np.array(paragraph_vectors)
 
-        paragraph_vectors = []
-        for id, text in self.input_jg.items():
-            paragraph_vector = get_embedding(text)
-            paragraph_vectors.append(paragraph_vector)
+        text_list = list(self.input_jg.values())
+        paragraph_vectors = get_embeddings(text_list)
 
         # save
         pickle.dump(paragraph_vectors, open(self.vector_file, "wb"))

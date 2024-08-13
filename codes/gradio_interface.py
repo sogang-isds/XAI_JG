@@ -1,19 +1,39 @@
+import os
 import gradio as gr
+
+from common import APP_ROOT
 from .relative_legal_advisor import RELLegalAdvisor
 from .absolute_legal_advisor import ABSLegalAdvisor
+
+TYPE_RELATIVE = "rel"
+TYPE_ABSOLUTE = "abs"
+
+
+def check_type(type):
+    if type == "rel" or type == "relative":
+        return TYPE_RELATIVE
+    elif type == "abs" or type == "absolute":
+        return TYPE_ABSOLUTE
+    else:
+        return None
 
 
 class GradioInterface:
     def __init__(self, cache_dir, type):
-        if type == "rel" or type == "relative":
-            self.advisor = RELLegalAdvisor(cache_dir)
-        elif type == "abs" or type == "absolute":
-            self.advisor = ABSLegalAdvisor(cache_dir)
-        else:
+        type_name = check_type(type)
+        if type_name is None:
             raise ValueError(
                 "Invalid type. Use 'rel' for relative or 'abs' for absolute."
             )
-        self.data_cache = {}
+
+        self.advisor = None
+        self.cache_dir = cache_dir
+        self.type = type_name
+        self.current_id = None
+        self.current_cache = None
+
+    def display_results(self, selected_index):
+        return self.advisor.display_results(selected_index)
 
     def create_interface(self, ids, type):
         with gr.Blocks() as iface:
@@ -45,13 +65,19 @@ class GradioInterface:
                 outputs=[index_dropdown, result_text],
             )
             index_dropdown.change(
-                fn=self.advisor.display_results,
-                inputs=[selected_id, index_dropdown],
+                fn=self.display_results,
+                inputs=[index_dropdown],
                 outputs=[result_text, law_text, advice_text],
             )
 
         iface.launch(share=False, server_name="0.0.0.0")
 
     def update_indices(self, selected_id):
-        indices, messages = self.advisor.cache_data(selected_id)
-        return gr.update(choices=indices), messages
+        input_file = os.path.join(APP_ROOT, f"data/company/{selected_id}_list_jo.json")
+
+        if self.type == TYPE_RELATIVE:
+            self.advisor = RELLegalAdvisor(input_file, cache_dir=self.cache_dir)
+        elif self.type == TYPE_ABSOLUTE:
+            self.advisor = ABSLegalAdvisor(input_file, cache_dir=self.cache_dir)
+        indices = self.advisor.get_jo_indices()
+        return gr.update(choices=indices), "데이터가 성공적으로 캐싱되었습니다."

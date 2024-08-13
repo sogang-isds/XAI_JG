@@ -1,19 +1,64 @@
 import json
+import pickle
 import pandas as pd
 import os
+
+from codes.llm import get_embedding
+from utils.utils import load_json
 from .jb_use_files import *
 from .jb_import_file import *
 
 
 class ABSLegalAdvisor:
-    def __init__(self, cache_dir):
+    def __init__(self, input_file, cache_dir="tmp"):
         self.cache_dir = cache_dir
-        self.data_cache = {}
-        os.makedirs(self.cache_dir, exist_ok=True)
 
-    def process_data(
-        self, current_id, input_jg, rewritting_query, standard_jg_list, jg_category
-    ):
+        filename = os.path.basename(input_file)
+        cache_dir = os.path.join(self.cache_dir, filename)
+        os.makedirs(cache_dir, exist_ok=True)
+
+        self.cache_file = os.path.join(cache_dir, f"abs_cache.csv")
+        self.vector_file = os.path.join(cache_dir, "paragraph_embedding.pkl")
+
+        self.input_jg = load_json(input_file)
+
+        self.paragraph_vectors = self.generate_paragraph_vectors()
+
+        if os.path.exists(self.cache_file):
+            cache_df = pd.read_csv(self.cache_file)
+            # 절대적 기재사항에서는 advice 내용이 모두 같아서 1개만 가져옴
+            advice = cache_df.at[0, "advice"]
+            cate_df = cache_df.drop(columns=["advice"])
+        else:
+            cate_df, advice = self.generate_advice()
+            cache_df = cate_df.copy()
+            cache_df["advice"] = advice
+            cache_df.to_csv(self.cache_file, index=False)
+
+        # 고정값: 상법 제289조
+        law_text = DataCache.get_law_text()
+        self.data_cache = (cate_df, law_text, advice)
+
+    def get_jo_indices(self):
+        cate_df, _, _ = self.data_cache
+        return [str(i) for i in cate_df.index]
+
+    def generate_paragraph_vectors(self):
+        if os.path.exists(self.vector_file):
+            paragraph_vectors = pickle.load(open(self.vector_file, "rb"))
+            return np.array(paragraph_vectors)
+
+        paragraph_vectors = []
+        for id, text in self.input_jg.items():
+            paragraph_vector = get_embedding(text)
+            paragraph_vectors.append(paragraph_vector)
+
+        # save
+        pickle.dump(paragraph_vectors, open(self.vector_file, "wb"))
+
+        return np.array(paragraph_vectors)
+
+    def process_data(self, input_jg, rewritting_query, standard_jg_list, jg_category):
         filter_input_jg = []
         pattern = r"\s*제\d+조(?:의\d+)?\s*\("
         standard_idx_list = [0, 1, 2, 3, 5, 6, 7, 53]
@@ -23,19 +68,6 @@ class ABSLegalAdvisor:
         for i in range(len(input_jg)):
             filter_input_jg.append(remove_first_match(input_jg[str(i)], pattern))
 
-        try:
-            paragraph_vectors = open_vector(
-                os.path.join(
-                    APP_ROOT, f"data/company/{current_id}_paragraph_embedding.txt"
-                )
-            )
-        except FileNotFoundError:
-            paragraph_vectors = open_vector(
-                os.path.join(
-                    APP_ROOT, f"data/company/paragraph_embedding_{current_id}.txt"
-                )
-            )
-
         doc_vectors = open_vector(
             os.path.join(
                 APP_ROOT,
@@ -44,7 +76,7 @@ class ABSLegalAdvisor:
         )
 
         search_index_list = getting_bm25_with_cosine_sim(
-            corpus, filter_input_jg, paragraph_vectors, doc_vectors
+            corpus, filter_input_jg, self.paragraph_vectors, doc_vectors
         )
         result_list = [[], [], [], [], []]
 
@@ -102,9 +134,8 @@ class ABSLegalAdvisor:
         res = generate_gpt("gpt-4o", prompt)
         return res
 
-    def generate_advice(self, selected_id):
+    def generate_advice(self):
         (
-            input_jg,
             jg_sb_dict,
             ref_sb,
             idx_sb_dict,
@@ -113,9 +144,10 @@ class ABSLegalAdvisor:
             rewritting_query,
             sb_law,
             sb_law_dict,
-        ) = DataCache.load_data(selected_id)
+        ) = DataCache.load_data()
+
         first_result = self.process_data(
-            selected_id, input_jg, rewritting_query, standard_jg_list, jg_category
+            self.input_jg, rewritting_query, standard_jg_list, jg_category
         )
 
         cate_list = [
@@ -140,41 +172,16 @@ class ABSLegalAdvisor:
 
         return cate_df, advice
 
-    def cache_data(self, selected_id):
-        cache_file = os.path.join(self.cache_dir, f"{selected_id}_abs_cache.csv")
+    def display_results(self, selected_index):
+        cate_df, law_text, advice = self.data_cache
+        final_df = cate_df.copy()
+        selected_index = int(selected_index)  # Ensure the index is an integer
 
-        if os.path.exists(cache_file):
-            cache_df = pd.read_csv(cache_file)
-            # 절대적 기재사항에서는 advice 내용이 모두 같아서 1개만 가져옴
-            advice = cache_df.at[0, "advice"]
-            cate_df = cache_df.drop(columns=["advice"])
-        else:
-            cate_df, advice = self.generate_advice(selected_id)
-            cache_df = cate_df.copy()
-            cache_df["advice"] = advice
-            cache_df.to_csv(cache_file, index=False)
-
-        # 고정값: 상법 제289조
-        law_text = DataCache.get_law_text()
-        self.data_cache[selected_id] = (cate_df, law_text, advice)
-        return [str(i) for i in cate_df.index], "데이터가 성공적으로 캐싱되었습니다."
-
-    def display_results(self, selected_id, selected_index):
-        if selected_id in self.data_cache:
-            cate_df, law_text, advice = self.data_cache[selected_id]
-            final_df = cate_df.copy()
-            selected_index = int(selected_index)  # Ensure the index is an integer
-
-            if selected_index in final_df.index:
-                selected_row = final_df.loc[selected_index]
-                return selected_row["정관"], law_text, advice
-            else:
-                return (
-                    "선택된 인덱스가 유효하지 않습니다.",
-                    "변호사 조언을 생성할 수 없습니다.",
-                )
+        if selected_index in final_df.index:
+            selected_row = final_df.loc[selected_index]
+            return selected_row["정관"], law_text, advice
         else:
             return (
-                "선택된 ID에 대한 데이터가 없습니다.",
+                "선택된 인덱스가 유효하지 않습니다.",
                 "변호사 조언을 생성할 수 없습니다.",
             )

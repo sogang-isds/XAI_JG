@@ -1,17 +1,73 @@
 import json
+import pickle
 import re
 import os
 import pandas as pd
 import openai
+
+from codes.llm import get_embedding
+from utils.utils import load_json
 from .jb_import_file import *
 from .jb_use_files import *
 
 
 class RELLegalAdvisor:
-    def __init__(self, cache_dir):
+    def __init__(self, input_file, cache_dir="tmp"):
         self.cache_dir = cache_dir
-        self.data_cache = {}
-        os.makedirs(self.cache_dir, exist_ok=True)
+
+        filename = os.path.basename(input_file)
+        cache_dir = os.path.join(self.cache_dir, filename)
+        os.makedirs(cache_dir, exist_ok=True)
+
+        self.cache_file = os.path.join(cache_dir, f"rel_cache.csv")
+        self.vector_file = os.path.join(cache_dir, "paragraph_embedding.pkl")
+
+        self.input_jg = load_json(input_file)
+
+        self.paragraph_vectors = self.generate_paragraph_vectors()
+
+        if os.path.exists(self.cache_file):
+            df = pd.read_csv(self.cache_file)
+            self.data_cache = (
+                df["정관"],
+                df["상법"],
+                df["적법성"],
+                df["정관과 상법의 비교"],
+                df["관련상법 존재 유무"],
+                df["타 정관 조항"],
+                df["총평"],
+            )
+            # return [str(i) for i in df.index], "데이터가 성공적으로 캐싱되었습니다."
+        else:
+            df = self.generate_advice()
+            self.data_cache = (
+                df["정관"],
+                df["상법"],
+                df["적법성"],
+                df["정관과 상법의 비교"],
+                df["관련상법 존재 유무"],
+                df["타 정관 조항"],
+                df["총평"],
+            )
+            df.to_csv(self.cache_file, index=False)
+
+    def get_jo_indices(self):
+        return [str(i) for i in self.data_cache[0].index]
+
+    def generate_paragraph_vectors(self):
+        if os.path.exists(self.vector_file):
+            paragraph_vectors = pickle.load(open(self.vector_file, "rb"))
+            return np.array(paragraph_vectors)
+
+        paragraph_vectors = []
+        for id, text in self.input_jg.items():
+            paragraph_vector = get_embedding(text)
+            paragraph_vectors.append(paragraph_vector)
+
+        # save
+        pickle.dump(paragraph_vectors, open(self.vector_file, "wb"))
+
+        return np.array(paragraph_vectors)
 
     def res_advice(self, df):
         results = []
@@ -75,40 +131,15 @@ class RELLegalAdvisor:
 
         return zip(*final_res)
 
-    def process_data(self, current_id, standard_jg_list, rewritting_query, jg_category):
-        try:
-            with open(
-                os.path.join(APP_ROOT, f"data/company/{current_id}_list_jo.json"), "r"
-            ) as f:
-                input_jg = json.load(f)
-        except:
-            with open(
-                os.path.join(APP_ROOT, f"data/company/list_jo_{current_id}.json"), "r"
-            ) as f:
-                input_jg = json.load(f)
-
-        pattern = r"\s*제\d+조(?:의\d+)?\s*\("
+    def process_data(self, input_jg, standard_jg_list, rewritting_query, jg_category):
         filter_input_jg = []
-
+        pattern = r"\s*제\d+조(?:의\d+)?\s*\("
         standard_idx_list = [0, 1, 2, 3, 5, 6, 7, 53]
         corpus = [standard_jg_list[str(i)] for i in standard_idx_list]
         corpus += list(rewritting_query["generated 조항"])
 
         for i in range(len(input_jg)):
             filter_input_jg.append(re.sub(pattern, "", input_jg[str(i)]))
-
-        try:
-            paragraph_vectors = open_vector(
-                os.path.join(
-                    APP_ROOT, f"data/company/{current_id}_paragraph_embedding.txt"
-                )
-            )
-        except:
-            paragraph_vectors = open_vector(
-                os.path.jion(
-                    APP_ROOT, f"data/company/paragraph_embedding_{current_id}.txt"
-                )
-            )
 
         doc_vectors = open_vector(
             os.path.join(
@@ -118,7 +149,7 @@ class RELLegalAdvisor:
         )
 
         search_index_list = getting_bm25_with_cosine_sim(
-            corpus, filter_input_jg, paragraph_vectors, doc_vectors
+            corpus, filter_input_jg, self.paragraph_vectors, doc_vectors
         )
         result_list = [[], [], [], [], []]
 
@@ -143,9 +174,8 @@ class RELLegalAdvisor:
 
         return first_result
 
-    def cache_data(self, selected_id):
+    def generate_advice(self):
         (
-            input_jg,
             jg_sb_dict,
             ref_sb,
             idx_sb_dict,
@@ -154,24 +184,10 @@ class RELLegalAdvisor:
             rewritting_query,
             sb_law,
             sb_law_dict,
-        ) = DataCache.load_data(selected_id)
-        cache_file = os.path.join(self.cache_dir, f"{selected_id}_res_cache.csv")
-
-        if os.path.exists(cache_file):
-            df = pd.read_csv(cache_file)
-            self.data_cache[selected_id] = (
-                df["정관"],
-                df["상법"],
-                df["적법성"],
-                df["정관과 상법의 비교"],
-                df["관련상법 존재 유무"],
-                df["타 정관 조항"],
-                df["총평"],
-            )
-            return [str(i) for i in df.index], "데이터가 성공적으로 캐싱되었습니다."
+        ) = DataCache.load_data()
 
         first_result = self.process_data(
-            selected_id, standard_jg_list, rewritting_query, jg_category
+            self.input_jg, standard_jg_list, rewritting_query, jg_category
         )
 
         cate_list = [
@@ -202,19 +218,6 @@ class RELLegalAdvisor:
                 continue
             query_list.append(first_result["정관"][i])
 
-        try:
-            total_paragraph_vector = open_vector(
-                os.path.join(
-                    APP_ROOT, f"data/company/{selected_id}_paragraph_embedding.txt"
-                )
-            )
-        except FileNotFoundError:
-            total_paragraph_vector = open_vector(
-                os.path.join(
-                    APP_ROOT, f"data/company/paragraph_embedding_{selected_id}.txt"
-                )
-            )
-
         doc_vectors = open_vector(
             os.path.join(
                 APP_ROOT,
@@ -222,7 +225,7 @@ class RELLegalAdvisor:
             )
         )[8:]
         use_list = list(set(full_list) - set(standard_list))
-        paragraph_vectors = total_paragraph_vector[use_list]
+        paragraph_vectors = self.paragraph_vectors[use_list]
 
         search_index_list = getting_bm25_with_cosine_sim(
             corpus, query_list, paragraph_vectors, doc_vectors
@@ -270,30 +273,18 @@ class RELLegalAdvisor:
         )
         final_df = self.res_advice(res_df)
 
-        final_df.to_csv(cache_file, index=False)
-        self.data_cache[selected_id] = (
-            final_df["정관"],
-            final_df["상법"],
-            final_df["적법성"],
-            final_df["정관과 상법의 비교"],
-            final_df["관련상법 존재 유무"],
-            final_df["타 정관 조항"],
-            final_df["총평"],
-        )
-        return [str(i) for i in final_df.index], "데이터가 성공적으로 캐싱되었습니다."
+        return final_df
 
-    def display_results(self, selected_id, selected_index):
-        if selected_id not in self.data_cache:
-            raise ValueError("Data not found. Please cache the data first.")
+    def display_results(self, selected_index):
         idx = int(selected_index)
         return (
-            self.data_cache[selected_id][0][idx],
-            self.data_cache[selected_id][1][idx],
-            str(self.data_cache[selected_id][2][idx])
+            self.data_cache[0][idx],
+            self.data_cache[1][idx],
+            str(self.data_cache[2][idx])
             + "\n"
-            + str(self.data_cache[selected_id][3][idx])
+            + str(self.data_cache[3][idx])
             + "\n"
-            + str(self.data_cache[selected_id][5][idx])
+            + str(self.data_cache[5][idx])
             + "\n"
-            + str(self.data_cache[selected_id][6][idx]),
+            + str(self.data_cache[6][idx]),
         )

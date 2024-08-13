@@ -7,15 +7,14 @@ from common import APP_ROOT
 
 class DataCache:
     @staticmethod
-    def load_data(current_id):
+    def load_data():
         """
         회사에 따라 새로운 파일을 업로드 하는 경우, 해당 파일 및 공통 사용 파일을 불러오는 함수
 
         input:
-            current_id: str, 회사 id
+            없음
 
         output:
-            input_jg: dict, 정관 데이터
             jg_sb_dict: dict, 상법 데이터
             ref_sb: dict, 상법 본문
             idx_sb_dict: dict, 상법 이름 - 인덱스 태깅
@@ -23,16 +22,6 @@ class DataCache:
             jg_category: dict, 카테고리 태깅
             rewritting_query: pd.DataFrame, 카테고리 태깅
         """
-        try:
-            with open(
-                os.path.join(APP_ROOT, f"data/company/{current_id}_list_jo.json"), "r"
-            ) as f:
-                input_jg = json.load(f)
-        except:
-            with open(
-                os.path.join(APP_ROOT, f"data/company/list_jo_{current_id}.json"), "r"
-            ) as f:
-                input_jg = json.load(f)
         with open(os.path.join(APP_ROOT, "data/기재사항_final.json"), "r") as f:
             jg_sb_dict = json.load(f)
         with open(os.path.join(APP_ROOT, "data/sangbub_jo_prompt.json"), "r") as f:
@@ -60,7 +49,6 @@ class DataCache:
         )
 
         return (
-            input_jg,
             jg_sb_dict,
             ref_sb,
             idx_sb_dict,

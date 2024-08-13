@@ -27,7 +27,7 @@ class ABSLegalAdvisor:
             print(e)
             paragraph_vectors = open_vector(os.path.join(APP_ROOT, f"data/company/paragraph_embedding_{current_id}.txt"))
             
-        doc_vectors = open_vector(os.path.join(APP_ROOT, "data/embedding_category_rewriting_include_sb_rel_gpt_0802.txt"))
+        doc_vectors = open_vector(os.path.join(APP_ROOT, "data/embedding_category_rewriting_include_sb_all_gpt_0802.txt"))
 
         search_index_list = getting_bm25_with_cosine_sim(corpus, filter_input_jg, paragraph_vectors, doc_vectors)
         result_list = [[], [], [], [], []]

@@ -43,6 +43,7 @@ class GradioInterface:
                     law_text = gr.Textbox(label="상법")
                 with gr.Column():
                     advice_text = gr.Textbox(label="변호사 조언")
+                    abs_advice = gr.Textbox(label="절대적 기재사항 검토 내역")
 
             selected_id.change(
                 fn=self.update_indices,
@@ -52,7 +53,7 @@ class GradioInterface:
             index_dropdown.change(
                 fn=self.display_results,
                 inputs=[index_dropdown],
-                outputs=[result_text, law_text, advice_text],
+                outputs=[result_text, law_text, advice_text, abs_advice],
             )
 
         iface.launch(share=False, server_name="0.0.0.0")

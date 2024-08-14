@@ -338,6 +338,9 @@ The response should be in Korean, where given categories are all in Korean.
 def get_jg_value(category, jg_dict):
     categories = category.split("#")
     for cat in categories:
+        for key, value in jg_dict["절대적 기재사항"].items():
+            if cat in key:
+                return value
         for key, value in jg_dict["상대적 기재사항"].items():
             if cat in value:
                 return value[cat]

@@ -14,15 +14,10 @@
  ┣ 📂data(common datas such as commercial law, std AoI, and their embedding vectors)
  ┃ ┣ 📂company(add json and embedding vectors for other companies)
  ┃ ┃ ┣ 📜1149_list_jo.json
- ┃ ┃ ┣ 📜1149_paragraph_embedding.txt
  ┃ ┃ ┣ 📜1981_list_jo.json
- ┃ ┃ ┣ 📜1981_paragraph_embedding.txt
  ┃ ┃ ┣ 📜1_list_jo.json
- ┃ ┃ ┣ 📜1_paragraph_embedding.txt
  ┃ ┃ ┣ 📜2541_list_jo.json
- ┃ ┃ ┣ 📜2541_paragraph_embedding.txt
  ┃ ┃ ┣ 📜999_list_jo.json
- ┃ ┃ ┗ 📜999_paragraph_embedding.txt
  ┃ ┣ 📜all.txt
  ┃ ┣ 📜category_rewriting_include_sb_rel_gpt_0715.csv
  ┃ ┣ 📜category_rewriting_include_sb_rel_gpt_0715_copy.json
@@ -51,13 +46,32 @@
  ┗ 📜main.py
 ```
 
-### Usage
-Install conda package
+## Usage
+### Install conda package
 
 ```bash
 conda env create -f conda_requirements.yaml
 conda activate demo_july_2024
 ```
+
+### Copy config file
+
+`config.example.py` 파일을 복사 하여 `config.py` 파일을 생성한다.
+
+아래의 `YOUR_KEY` 항목에 개인이 발급한 키 값을 입력한다(config.py 파일은 git 저장소에서 관리되지 않도록 예외처리함)
+
+```python
+# OpenAI Model
+OPENAI_API_KEY = "YOUR_KEY"
+
+# LangSmith Info
+LANGCHAIN_PROJECT = "XAI_Jeongguan - Dev"
+LANGSMITH_API_KEY = "YOUR_KEY"
+```
+
+
+
+### Run
 
 type: type of the search (select between **absolute(abs)** or **relative(rel)** category in articles of incorporation)
 
@@ -77,6 +91,8 @@ python main.py --type relative
 # if you want to use ids by yourself
 python main.py --type relative --companies 1,1149,1981
 ```
+
+
 
 ### Todo
 

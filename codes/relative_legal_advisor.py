@@ -21,6 +21,7 @@ class RELLegalAdvisor:
 
         self.cache_file = os.path.join(cache_dir, f"rel_cache.csv")
         self.vector_file = os.path.join(cache_dir, "paragraph_embedding.pkl")
+        self.abs_file = os.path.join(cache_dir, "abs_result.txt")
 
         self.input_jg = load_json(input_file)
 
@@ -37,6 +38,8 @@ class RELLegalAdvisor:
                 df["타 정관 조항"],
                 df["총평"],
             )
+            with open(self.abs_file, "r") as f:
+                self.abs_result = f.read()
             # return [str(i) for i in df.index], "데이터가 성공적으로 캐싱되었습니다."
         else:
             df, standard_list = self.generate_advice()
@@ -57,6 +60,8 @@ class RELLegalAdvisor:
                     abs_input_jgs += f"index: {idx}\n정관 조항: {row['정관']}\n"
 
             self.abs_result = self.ad_advice(abs_input_jgs)
+            with open(self.abs_file, "w") as f:
+                f.write(self.abs_result)
 
     def get_jo_indices(self):
         return [str(i) for i in self.data_cache[0].index]

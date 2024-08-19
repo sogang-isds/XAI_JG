@@ -11,7 +11,7 @@ from .jb_import_file import *
 from .jb_use_files import *
 
 
-class RELLegalAdvisor:
+class LegalAdvisor:
     def __init__(self, input_file, cache_dir="tmp"):
         self.cache_dir = cache_dir
 
@@ -40,7 +40,6 @@ class RELLegalAdvisor:
             )
             with open(self.abs_file, "r") as f:
                 self.abs_result = f.read()
-            # return [str(i) for i in df.index], "데이터가 성공적으로 캐싱되었습니다."
         else:
             df, standard_list = self.generate_advice()
             self.data_cache = (
@@ -73,7 +72,6 @@ class RELLegalAdvisor:
 
         text_list = list(self.input_jg.values())
         paragraph_vectors = get_embeddings(text_list)
-        # print(paragraph_vectors)
 
         # save
         pickle.dump(paragraph_vectors, open(self.vector_file, "wb"))
@@ -225,9 +223,6 @@ class RELLegalAdvisor:
         query_list = []
 
         for i in range(len(first_result)):
-            # 절대적 기재사항인 경우에도 무관하게 그대로 적용해야 할지? -> 일단 nope.
-            # if i in standard_list:
-            #     continue
             query_list.append(list(jg_category.keys())[i])
 
         doc_vectors = open_vector(
@@ -236,7 +231,6 @@ class RELLegalAdvisor:
                 "data/embedding_category_rewriting_include_sb_all_gpt_0802.txt",
             )
         )
-        # use_list = list(set(full_list) - set(standard_list))
         paragraph_vectors = self.paragraph_vectors[full_list]
 
         search_index_list = getting_bm25_with_cosine_sim(
@@ -247,26 +241,6 @@ class RELLegalAdvisor:
         for tmp_list in search_index_list:
             for i in range(5):
                 result_list[i].append(list(jg_category.keys())[tmp_list[i]])
-
-        # category_list = []
-        # for i in range(len(result_list[0])):
-        #     tmp_idx_list = [result_list[j][i] for j in range(5)]
-        #     category_list.append(tmp_idx_list)
-
-        # res_list = []
-        # tmp_list_jo = [
-        #     first_result["정관"][i]
-        #     for i in range(len(first_result))
-        #     if i not in standard_list
-        # ]
-
-        # for idx, i in enumerate(tmp_list_jo):
-        #     tmp_result = generate_label_2("gpt-4o", i, category_list[idx], jg_category)
-        #     result_json = json.loads(tmp_result)
-        #     res_list.append(result_json["category"])
-
-        # res_df = pd.DataFrame({"정관": tmp_list_jo, "Category": res_list})
-        # 위 내용은 중복해서 실행되는 분류기
         res_df = first_result.copy()
         res_df["상법"] = res_df["Category"].apply(lambda x: get_jg_value(x, jg_sb_dict))
 

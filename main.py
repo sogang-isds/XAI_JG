@@ -1,21 +1,7 @@
 import codes
 import argparse
 
-TYPE_RELATIVE = "rel"
-TYPE_ABSOLUTE = "abs"
-
-
-def check_type(type):
-    if type == "rel" or type == "relative":
-        return TYPE_RELATIVE
-    elif type == "abs" or type == "absolute":
-        return TYPE_ABSOLUTE
-    else:
-        return None
-
-
 def main(args):
-    type = args.type
     output_dir = args.cache_dir if args.cache_dir else "./data_cache"
 
     if args.companies:
@@ -25,26 +11,17 @@ def main(args):
 
     comp = codes.DataCache.load_company_list(companies)
 
-    if check_type(type) is not None:
-        interface = codes.GradioInterface(output_dir, type)
-        interface.create_interface(comp, type)
-    else:
-        print("Invalid type")
-        return
+    interface = codes.GradioInterface(output_dir)
+    interface.create_interface(comp, type)
+
 
 
 if __name__ == "__main__":
     """
     arguments:
-        -type: type of the search (select between absolute or relative category in articles of incorporation)
+        -companies: Target companies articles of incorporation to review
     """
     parser = argparse.ArgumentParser()
-    parser.add_argument(
-        "--type",
-        type=str,
-        required=True,
-        help="type of the search (select between absolute(abs) or relative(rel) category in articles of incorporation)",
-    )
     parser.add_argument(
         "--companies",
         type=str,

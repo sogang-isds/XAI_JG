@@ -2,18 +2,14 @@ import os
 import gradio as gr
 
 from common import APP_ROOT
-from main import TYPE_ABSOLUTE, TYPE_RELATIVE, check_type
-from .relative_legal_advisor import RELLegalAdvisor
-from .absolute_legal_advisor import ABSLegalAdvisor
+from .articles_of_incorporation_legal_advisor import LegalAdvisor
 
 
 class GradioInterface:
-    def __init__(self, cache_dir, type):
-        type_name = check_type(type)
-        
+    def __init__(self, cache_dir):
+
         self.advisor = None
         self.cache_dir = cache_dir
-        self.type = type_name
         self.current_id = None
         self.current_cache = None
 
@@ -22,13 +18,8 @@ class GradioInterface:
 
     def create_interface(self, ids, type):
         with gr.Blocks() as iface:
-            if type == "rel" or type == "relative":
-                title = "상대적 기재사항"
-            elif type == "abs" or type == "absolute":
-                title = "절대적 기재사항"
-            else:
-                title = "N/A"
-            gr.Markdown(f"# 생성형 AI 기반 정관 검토({title})")
+
+            gr.Markdown(f"# 생성형 AI 기반 정관 검토")
 
             selected_id = gr.Dropdown(
                 choices=ids,
@@ -60,10 +51,6 @@ class GradioInterface:
 
     def update_indices(self, selected_id):
         input_file = os.path.join(APP_ROOT, f"data/company/{selected_id}_list_jo.json")
-
-        if self.type == TYPE_RELATIVE:
-            self.advisor = RELLegalAdvisor(input_file, cache_dir=self.cache_dir)
-        elif self.type == TYPE_ABSOLUTE:
-            self.advisor = ABSLegalAdvisor(input_file, cache_dir=self.cache_dir)
+        self.advisor = LegalAdvisor(input_file, cache_dir=self.cache_dir)
         indices = self.advisor.get_jo_indices()
         return gr.update(choices=indices), "데이터가 성공적으로 캐싱되었습니다."

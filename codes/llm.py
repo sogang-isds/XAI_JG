@@ -149,32 +149,27 @@ class LawAdvisorLLM:
         result = chain.invoke({"category": category, "jg": jg})
 
         return result["answer"]
-    
 
-class RELLegalAdvisor:
-    def __init__(self, model_name):
-        self.llm = ChatOpenAI(model=model_name)
-
-
-    def generate_advice(self, jg, sb, sb_tmp):
-
+    def generate_relative_advice(self, jg, sb, sb_tmp):
 
         response_schemas = [
             ResponseSchema(
                 name="적법성", description="The answer to the user's question.,"
             ),
             ResponseSchema(
-                name="정관과 상법의 비교", description="The answer to the user's question.,"
+                name="정관과 상법의 비교",
+                description="The answer to the user's question.,",
             ),
             ResponseSchema(
-                name="관련상법 존재 유무", description="The answer to the user's question.,"
+                name="관련상법 존재 유무",
+                description="The answer to the user's question.,",
             ),
             ResponseSchema(
                 name="타 정관 조항", description="The answer to the user's question.,"
             ),
             ResponseSchema(
                 name="총평", description="The answer to the user's question.,"
-            )
+            ),
         ]
         output_parser = StructuredOutputParser.from_response_schemas(response_schemas)
         format_instructions = output_parser.get_format_instructions()
@@ -193,18 +188,11 @@ class RELLegalAdvisor:
             }
         )
 
-        result = chain.invoke({"jg": jg, "sb": sb, "sb_tmp":sb_tmp})
+        result = chain.invoke({"jg": jg, "sb": sb, "sb_tmp": sb_tmp})
 
         return result
-    
 
-class ABSLegalAdvisor:
-    def __init__(self, model_name):
-        self.llm = ChatOpenAI(model=model_name)
-
-
-    def generate_advice(self, jg):
-
+    def generate_absolute_advice(self, jg):
 
         response_schemas = [
             ResponseSchema(
@@ -214,26 +202,31 @@ class ABSLegalAdvisor:
                 name="상호", description="The answer to the user's question."
             ),
             ResponseSchema(
-                name="회사가 발행할 주식의 총수", description="The answer to the user's question."
+                name="회사가 발행할 주식의 총수",
+                description="The answer to the user's question.",
             ),
             ResponseSchema(
-                name="액면주식을 발행하는 경우 1주의 금액", description="The answer to the user's question."
+                name="액면주식을 발행하는 경우 1주의 금액",
+                description="The answer to the user's question.",
             ),
             ResponseSchema(
-                name="회사의 설립시에 발행하는 주식의 총수", description="The answer to the user's question."
+                name="회사의 설립시에 발행하는 주식의 총수",
+                description="The answer to the user's question.",
             ),
             ResponseSchema(
                 name="본점의 소재지", description="The answer to the user's question."
             ),
             ResponseSchema(
-                name="회사가 공고를 하는 방법", description="The answer to the user's question."
+                name="회사가 공고를 하는 방법",
+                description="The answer to the user's question.",
             ),
             ResponseSchema(
-                name="발기인의 성명, 주소, 주민등록번호", description="The answer to the user's question."
+                name="발기인의 성명, 주소, 주민등록번호",
+                description="The answer to the user's question.",
             ),
             ResponseSchema(
                 name="최종 적법 여부", description="The answer to the user's question."
-            )
+            ),
         ]
         output_parser = StructuredOutputParser.from_response_schemas(response_schemas)
         format_instructions = output_parser.get_format_instructions()
@@ -255,6 +248,3 @@ class ABSLegalAdvisor:
         result = chain.invoke({"jg": jg})
 
         return result
-
-        
-        

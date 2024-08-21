@@ -2,7 +2,7 @@ import os
 import gradio as gr
 
 from common import APP_ROOT
-from .articles_of_incorporation_legal_advisor import LegalAdvisor
+from .legal_advisor import LegalAdvisor
 
 
 class GradioInterface:
@@ -16,7 +16,7 @@ class GradioInterface:
     def display_results(self, selected_index):
         return self.advisor.display_results(selected_index)
 
-    def create_interface(self, ids, type):
+    def create_interface(self, ids):
         with gr.Blocks() as iface:
 
             gr.Markdown(f"# 생성형 AI 기반 정관 검토")

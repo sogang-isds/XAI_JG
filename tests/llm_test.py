@@ -16,6 +16,7 @@ from codes.jb_import_file import (
     extract_clause_number,
 )
 from codes.jb_use_files import DataCache
+from codes.legal_advisor import filter_jo_text
 from codes.llm import LawAdvisorLLM, generate_category_text, generate_paragraph_vectors
 from common import APP_ROOT
 from config import GPT_MODEL
@@ -53,12 +54,9 @@ class TestLLM(unittest.TestCase):
         jo_text_list = list(input_jg.values())
         paragraph_vectors = generate_paragraph_vectors(jo_text_list, vector_file)
 
-        filter_input_jg = []
-        pattern = r"\s*제\d+조(?:의\d+)?\s*\("
-        corpus = list(jg_category.keys())
+        filtered_jo_text_list = filter_jo_text(jo_text_list)
 
-        for i in range(len(input_jg)):
-            filter_input_jg.append(remove_first_match(input_jg[str(i)], pattern))
+        corpus = list(jg_category.keys())
 
         doc_vectors = open_vector(
             os.path.join(
@@ -68,24 +66,19 @@ class TestLLM(unittest.TestCase):
         )
 
         search_index_list = getting_bm25_with_cosine_sim(
-            corpus, filter_input_jg, paragraph_vectors, doc_vectors
+            corpus, filtered_jo_text_list, paragraph_vectors, doc_vectors
         )
-        search_result = []
-        for top_list in search_index_list:
+        searched_result = []
+        for top_list in search_index_list:  # top_list: 5개의 상위 인덱스
             searched_corpus_list = []
             for idx in list(top_list):
                 searched_corpus_list.append(corpus[idx])
 
-            search_result.append(searched_corpus_list)
+            searched_result.append(searched_corpus_list)
 
         searched_category_list = []
-        for corpus_list in search_result:
+        for corpus_list in searched_result:
             searched_category_list.append(corpus_list)
-
-        for idx, (jo_text, category_list) in enumerate(
-            zip(jo_text_list, searched_category_list)
-        ):
-            category_text = generate_category_text(jg_category, category_list)
 
         result_category_list = []
         sb_list = []

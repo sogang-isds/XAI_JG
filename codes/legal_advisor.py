@@ -4,14 +4,24 @@ import os
 import pandas as pd
 import openai
 
-from codes.llm import generate_paragraph_vectors
+from codes.llm import LawAdvisorLLM, generate_category_text, generate_paragraph_vectors
 from utils.utils import load_json
 from .jb_import_file import *
 from .jb_use_files import *
 
 
+def filter_jo_text(jo_text_list):
+    pattern = r"\s*제\d+조(?:의\d+)?\s*\("
+    filtered_jo_list = []
+    for jo_text in jo_text_list:
+        filtered_jo_list.append(remove_first_match(jo_text, pattern))
+
+    return filtered_jo_list
+
+
 class LegalAdvisor:
-    def __init__(self, input_file, cache_dir="tmp"):
+    def __init__(self, input_file, cache_dir="tmp", gpt_model="gpt-4o"):
+        self.law_llm = LawAdvisorLLM(model_name=gpt_model)
         self.cache_dir = cache_dir
 
         filename = os.path.basename(input_file)
@@ -23,9 +33,21 @@ class LegalAdvisor:
         self.abs_file = os.path.join(cache_dir, "abs_result.txt")
 
         self.input_jg = load_json(input_file)
-        text_list = list(self.input_jg.values())
+        self.jo_text_list = list(self.input_jg.values())
 
-        self.paragraph_vectors = generate_paragraph_vectors(text_list, self.vector_file)
+        self.paragraph_vectors = generate_paragraph_vectors(
+            self.jo_text_list, self.vector_file
+        )
+
+        # 조 이름의 앞부분이 번호 제거된 텍스트 리스트
+        self.filtered_jo_text_list = filter_jo_text(self.jo_text_list)
+
+        self.doc_vectors = open_vector(
+            os.path.join(
+                APP_ROOT,
+                "data/embedding_category_rewriting_include_sb_all_gpt_0802.txt",
+            )
+        )
 
         if os.path.exists(self.cache_file):
             df = pd.read_csv(self.cache_file)
@@ -127,47 +149,34 @@ class LegalAdvisor:
 
         return zip(*final_res)
 
-    def process_data(self, input_jg, standard_jg_list, rewritting_query, jg_category):
-        filter_input_jg = []
-        pattern = r"\s*제\d+조(?:의\d+)?\s*\("
-        standard_idx_list = [0, 1, 2, 3, 5, 6, 7, 53]
-        # corpus = [standard_jg_list[str(i)] for i in standard_idx_list]
+    def process_data(self, jg_category):
         corpus = list(jg_category.keys())
 
-        for i in range(len(input_jg)):
-            filter_input_jg.append(re.sub(pattern, "", input_jg[str(i)]))
-
-        doc_vectors = open_vector(
-            os.path.join(
-                APP_ROOT,
-                "data/embedding_category_rewriting_include_sb_all_gpt_0802.txt",
-            )
-        )
-        # print(doc_vectors.shape)
-
         search_index_list = getting_bm25_with_cosine_sim(
-            corpus, filter_input_jg, self.paragraph_vectors, doc_vectors
+            corpus, self.filtered_jo_text_list, self.paragraph_vectors, self.doc_vectors
         )
-        result_list = [[], [], [], [], []]
+        searched_result = []
+        for top_list in search_index_list:  # top_list: 5개의 상위 인덱스
+            searched_corpus_list = []
+            for idx in list(top_list):
+                searched_corpus_list.append(corpus[idx])
 
-        for tmp_list in search_index_list:
-            for i in range(5):
-                result_list[i].append(corpus[tmp_list[i]])
+            searched_result.append(searched_corpus_list)
 
-        category_list = []
-        for i in range(len(result_list[0])):
-            tmp_idx_list = [result_list[j][i] for j in range(5)]
-            category_list.append(tmp_idx_list)
+        searched_category_list = []
+        for corpus_list in searched_result:
+            searched_category_list.append(corpus_list)
 
         res_list = []
-        list_jo = [input_jg[str(i)] for i in input_jg]
+        for idx, (jo_text, category_list) in enumerate(
+            zip(self.jo_text_list, searched_category_list)
+        ):
+            category_text = generate_category_text(jg_category, category_list)
+            result = self.law_llm.generate_label(jo_text, category_text)
 
-        for idx, i in enumerate(list_jo):
-            tmp_result = generate_label("gpt-4o", i, category_list[idx], jg_category)
-            result_json = json.loads(tmp_result)
-            res_list.append(result_json["category"])
+            res_list.append(result)
 
-        first_result = pd.DataFrame({"정관": list_jo, "Category": res_list})
+        first_result = pd.DataFrame({"정관": self.jo_text_list, "Category": res_list})
 
         return first_result
 
@@ -183,9 +192,7 @@ class LegalAdvisor:
             sb_law_dict,
         ) = DataCache.load_data()
 
-        first_result = self.process_data(
-            self.input_jg, standard_jg_list, rewritting_query, jg_category
-        )
+        first_result = self.process_data(jg_category)
 
         cate_list = [
             "회사의 상호 및 명칭",
@@ -212,16 +219,10 @@ class LegalAdvisor:
         for i in range(len(first_result)):
             query_list.append(list(jg_category.keys())[i])
 
-        doc_vectors = open_vector(
-            os.path.join(
-                APP_ROOT,
-                "data/embedding_category_rewriting_include_sb_all_gpt_0802.txt",
-            )
-        )
         paragraph_vectors = self.paragraph_vectors[full_list]
 
         search_index_list = getting_bm25_with_cosine_sim(
-            corpus, query_list, paragraph_vectors, doc_vectors
+            corpus, query_list, paragraph_vectors, self.doc_vectors
         )
         result_list = [[], [], [], [], []]
 

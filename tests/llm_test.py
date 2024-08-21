@@ -93,7 +93,6 @@ class TestLLM(unittest.TestCase):
         result_advice5 = []
 
         for idx, text in enumerate(text_list):
-            # tmp_result = generate_label("gpt-4o", text, category_list[idx], jg_category)
             result = self.law_llm.generate_label(text, category_list[idx], jg_category)
 
             print(result)

@@ -6,7 +6,6 @@ import pandas as pd
 import json
 
 from codes.jb_import_file import (
-    generate_label,
     getting_bm25_with_cosine_sim,
     open_vector,
     remove_first_match,
@@ -17,7 +16,7 @@ from codes.jb_import_file import (
     extract_clause_number,
 )
 from codes.jb_use_files import DataCache
-from codes.llm import LawAdvisorLLM, RELLegalAdvisor, ABSLegalAdvisor, generate_paragraph_vectors
+from codes.llm import LawAdvisorLLM, generate_paragraph_vectors
 from common import APP_ROOT
 from config import GPT_MODEL
 from utils.utils import load_json
@@ -29,8 +28,6 @@ class TestLLM(unittest.TestCase):
 
         self.gpt_model = GPT_MODEL
         self.law_llm = LawAdvisorLLM(model_name=self.gpt_model)
-        self.rel_llm = RELLegalAdvisor(model_name=self.gpt_model)
-        self.abs_llm = ABSLegalAdvisor(model_name=self.gpt_model)
 
     def test_llm_langchain_generate_label(self):
         input_file = os.path.join(APP_ROOT, "data/company/0_list_jo.json")
@@ -120,26 +117,26 @@ class TestLLM(unittest.TestCase):
             )
             sb_content_list.append(sb_content)
 
-            result2 = self.rel_llm.generate_advice(text, sb, sb_content)
+            result2 = self.law_llm.generate_relative_advice(text, sb, sb_content)
             print(type(result2))
-            result_advice1.append(result2['적법성'])
-            result_advice2.append(result2['정관과 상법의 비교'])
-            result_advice3.append(result2['관련상법 존재 유무'])
-            result_advice4.append(result2['타 정관 조항'])
-            result_advice5.append(result2['총평'])
+            result_advice1.append(result2["적법성"])
+            result_advice2.append(result2["정관과 상법의 비교"])
+            result_advice3.append(result2["관련상법 존재 유무"])
+            result_advice4.append(result2["타 정관 조항"])
+            result_advice5.append(result2["총평"])
 
             print(result2)
 
         df = pd.DataFrame()
-        df['입력 정관'] = text_list
-        df['카테고리'] = result_category_list
-        df['관련 상법'] = sb_list
-        df['관련 상법시행령'] = sb_content_list
-        df['적법성'] = result_advice1
-        df['정관과 상법의 비교'] = result_advice2
-        df['관련상법 존재 유무'] = result_advice3
-        df['타 정관 조항'] = result_advice4
-        df['총평'] = result_advice5
+        df["입력 정관"] = text_list
+        df["카테고리"] = result_category_list
+        df["관련 상법"] = sb_list
+        df["관련 상법시행령"] = sb_content_list
+        df["적법성"] = result_advice1
+        df["정관과 상법의 비교"] = result_advice2
+        df["관련상법 존재 유무"] = result_advice3
+        df["타 정관 조항"] = result_advice4
+        df["총평"] = result_advice5
 
         df.to_csv("./langchain_test.csv")
 
@@ -154,7 +151,7 @@ class TestLLM(unittest.TestCase):
             "회사의 설립시에 발행하는 주식의 총수",
             "발기인의 성명, 주소, 주민등록번호",
         ]
-        
+
         abs_jo = ""
 
         for idx, categories in enumerate(abs_cate_list):
@@ -162,12 +159,10 @@ class TestLLM(unittest.TestCase):
                 if cate in result_category_list:
                     abs_jo += "#" + text_list[idx] + "\n"
 
-        result3 = self.abs_llm.generate_advice(abs_jo)
+        result3 = self.law_llm.generate_absolute_advice(abs_jo)
 
         with open("./langchain_test_abs.json", "w", encoding="utf-8") as f:
             json.dump(result3, f, ensure_ascii=False, indent=4)
-
-        
 
     def test_llm_fallback(self):
         from langchain_openai import ChatOpenAI

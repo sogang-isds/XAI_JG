@@ -33,7 +33,7 @@ class TestLLM(unittest.TestCase):
         self.abs_llm = ABSLegalAdvisor(model_name=self.gpt_model)
 
     def test_llm_langchain_generate_label(self):
-        input_file = os.path.join(APP_ROOT, "data/company/list_jo_163.json")
+        input_file = os.path.join(APP_ROOT, "data/company/0_list_jo.json")
 
         filename = os.path.basename(input_file)
         cache_dir = os.path.join(APP_ROOT, "data_cache", filename)

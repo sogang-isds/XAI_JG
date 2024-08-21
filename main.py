@@ -1,5 +1,8 @@
-import codes
 import argparse
+
+from codes.gradio_interface import GradioInterface
+from codes.jb_use_files import DataCache
+
 
 def main(args):
     output_dir = args.cache_dir if args.cache_dir else "./data_cache"
@@ -9,11 +12,10 @@ def main(args):
     else:
         companies = "all.txt"
 
-    comp = codes.DataCache.load_company_list(companies)
+    comp = DataCache.load_company_list(companies)
 
-    interface = codes.GradioInterface(output_dir)
-    interface.create_interface(comp, type)
-
+    interface = GradioInterface(output_dir)
+    interface.create_interface(comp)
 
 
 if __name__ == "__main__":

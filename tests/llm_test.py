@@ -29,7 +29,7 @@ class TestLLM(unittest.TestCase):
         self.gpt_model = GPT_MODEL
         self.law_llm = LawAdvisorLLM(model_name=self.gpt_model)
 
-    def test_llm_langchain_generate_label(self):
+    def test_llm_langchain_generate_all(self):
         input_file = os.path.join(APP_ROOT, "data/company/0_list_jo.json")
 
         filename = os.path.basename(input_file)
@@ -55,8 +55,6 @@ class TestLLM(unittest.TestCase):
 
         filter_input_jg = []
         pattern = r"\s*제\d+조(?:의\d+)?\s*\("
-        standard_idx_list = [0, 1, 2, 3, 5, 6, 7, 53]
-        # corpus = [standard_jg_list[str(i)] for i in standard_idx_list]
         corpus = list(jg_category.keys())
 
         for i in range(len(input_jg)):

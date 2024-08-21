@@ -54,6 +54,14 @@ def generate_paragraph_vectors(text_list: list, vector_file: str):
     return np.array(paragraph_vectors)
 
 
+def generate_category_text(jg_category, category_list):
+    category_text = ""
+    for category in category_list:
+        category_text += f"* {jg_category[category]}\n"
+    category_text += "* 관련 조항 없음"
+    return category_text
+
+
 GENERATE_LABEL_PROMPT = """
 #OBJECT#
 As a lawyer, you are required to determine which #CATEGORY# a given Article of Incorporation (AOI) falls under. The AOI may fall under one or more categories, or it may not fall under any category. However, the AOI can belong to a maximum of two categories. When deciding which category the AOI falls under, focus on the title.
@@ -125,14 +133,7 @@ class LawAdvisorLLM:
         self.llm = ChatOpenAI(model=model_name)
         self.embeddings = OpenAIEmbeddings(model="text-embedding-3-large")
 
-    def generate_label(self, jg, category_list, jg_category):
-        category = f"""* {jg_category[category_list[0]]}
-* {jg_category[category_list[1]]}
-* {jg_category[category_list[2]]}
-* {jg_category[category_list[3]]}
-* {jg_category[category_list[4]]}
-* 관련 조항 없음"""
-
+    def generate_label(self, jo_text, category_text):
         response_schemas = [
             ResponseSchema(
                 name="answer", description="The answer to the user's question."
@@ -155,7 +156,7 @@ class LawAdvisorLLM:
             }
         )
 
-        result = chain.invoke({"category": category, "jg": jg})
+        result = chain.invoke({"category": category_text, "jg": jo_text})
 
         return result["answer"]
 

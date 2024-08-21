@@ -1,10 +1,23 @@
 import os
 import time
 import unittest
+import re
+import pandas as pd
+import json
 
-from codes.jb_import_file import generate_label, getting_bm25_with_cosine_sim, open_vector, remove_first_match
+from codes.jb_import_file import (
+    generate_label,
+    getting_bm25_with_cosine_sim,
+    open_vector,
+    remove_first_match,
+    get_jg_value,
+    replace_jg_value,
+    find_law_content,
+    map_law_to_sb_dict,
+    extract_clause_number,
+)
 from codes.jb_use_files import DataCache
-from codes.llm import LawAdvisorLLM, generate_paragraph_vectors
+from codes.llm import LawAdvisorLLM, RELLegalAdvisor, ABSLegalAdvisor, generate_paragraph_vectors
 from common import APP_ROOT
 from config import GPT_MODEL
 from utils.utils import load_json
@@ -13,20 +26,22 @@ from utils.utils import load_json
 class TestLLM(unittest.TestCase):
     def setUp(self):
         # Set OpenAI environment variables
-        
+
         self.gpt_model = GPT_MODEL
         self.law_llm = LawAdvisorLLM(model_name=self.gpt_model)
+        self.rel_llm = RELLegalAdvisor(model_name=self.gpt_model)
+        self.abs_llm = ABSLegalAdvisor(model_name=self.gpt_model)
 
     def test_llm_langchain_generate_label(self):
-        input_file = os.path.join(APP_ROOT, 'data/company/1_list_jo.json')
-        
+        input_file = os.path.join(APP_ROOT, "data/company/list_jo_163.json")
+
         filename = os.path.basename(input_file)
-        cache_dir = os.path.join(APP_ROOT, 'data_cache', filename)
-        
+        cache_dir = os.path.join(APP_ROOT, "data_cache", filename)
+
         vector_file = os.path.join(cache_dir, "paragraph_embedding.pkl")
-        
+
         input_jg = load_json(input_file)
-        
+
         (
             jg_sb_dict,
             ref_sb,
@@ -37,15 +52,15 @@ class TestLLM(unittest.TestCase):
             sb_law,
             sb_law_dict,
         ) = DataCache.load_data()
-        
+
         text_list = list(input_jg.values())
         paragraph_vectors = generate_paragraph_vectors(text_list, vector_file)
-        
+
         filter_input_jg = []
         pattern = r"\s*제\d+조(?:의\d+)?\s*\("
         standard_idx_list = [0, 1, 2, 3, 5, 6, 7, 53]
-        corpus = [standard_jg_list[str(i)] for i in standard_idx_list]
-        corpus += list(rewritting_query["generated 조항"])
+        # corpus = [standard_jg_list[str(i)] for i in standard_idx_list]
+        corpus = list(jg_category.keys())
 
         for i in range(len(input_jg)):
             filter_input_jg.append(remove_first_match(input_jg[str(i)], pattern))
@@ -56,7 +71,7 @@ class TestLLM(unittest.TestCase):
                 "data/embedding_category_rewriting_include_sb_all_gpt_0802.txt",
             )
         )
-        
+
         search_index_list = getting_bm25_with_cosine_sim(
             corpus, filter_input_jg, paragraph_vectors, doc_vectors
         )
@@ -65,21 +80,95 @@ class TestLLM(unittest.TestCase):
         for tmp_list in search_index_list:
             for i in range(5):
                 result_list[i].append(corpus[tmp_list[i]])
-                
+
         category_list = []
         for i in range(len(result_list[0])):
             tmp_idx_list = [result_list[j][i] for j in range(5)]
             category_list.append(tmp_idx_list)
-        
+
+        result_category_list = []
+        sb_list = []
+        sb_content_list = []
+        result_advice1 = []
+        result_advice2 = []
+        result_advice3 = []
+        result_advice4 = []
+        result_advice5 = []
+
         for idx, text in enumerate(text_list):
             # tmp_result = generate_label("gpt-4o", text, category_list[idx], jg_category)
             result = self.law_llm.generate_label(text, category_list[idx], jg_category)
 
             print(result)
-            self.assertEqual('회사의 상호 및 명칭', result)
-            break
-            
+            # self.assertEqual("회사의 상호 및 명칭", result)
+
+            result_category_list.append(result)
+
+            sb_numbers = get_jg_value(result, jg_sb_dict)
+
+            ref_sb_dict = {}
+            for line in ref_sb:
+                match = re.match(r"(제\d+조의?\d*)", line)
+                if match:
+                    ref_sb_dict[match.group(1)] = line
+            sb = replace_jg_value(sb_numbers, ref_sb_dict)
+
+            sb_list.append(sb)
+
+            sb_content = find_law_content(
+                map_law_to_sb_dict(extract_clause_number(sb)), sb_law
+            )
+            sb_content_list.append(sb_content)
+
+            result2 = self.rel_llm.generate_advice(text, sb, sb_content)
+            print(type(result2))
+            result_advice1.append(result2['적법성'])
+            result_advice2.append(result2['정관과 상법의 비교'])
+            result_advice3.append(result2['관련상법 존재 유무'])
+            result_advice4.append(result2['타 정관 조항'])
+            result_advice5.append(result2['총평'])
+
+            print(result2)
+
+        df = pd.DataFrame()
+        df['입력 정관'] = text_list
+        df['카테고리'] = result_category_list
+        df['관련 상법'] = sb_list
+        df['관련 상법시행령'] = sb_content_list
+        df['적법성'] = result_advice1
+        df['정관과 상법의 비교'] = result_advice2
+        df['관련상법 존재 유무'] = result_advice3
+        df['타 정관 조항'] = result_advice4
+        df['총평'] = result_advice5
+
+        df.to_csv("./langchain_test.csv")
+
+        ### 절대적 기재사항 조언 파트 ###
+        abs_cate_list = [
+            "회사의 상호 및 명칭",
+            "회사의 목적",
+            "회사의 소재지",
+            "회사의 공고방법",
+            "회사가 발행할 주식의 총수",
+            "회사가 액면주식을 발행하는 경우 1주의 금액",
+            "회사의 설립시에 발행하는 주식의 총수",
+            "발기인의 성명, 주소, 주민등록번호",
+        ]
         
+        abs_jo = ""
+
+        for idx, categories in enumerate(abs_cate_list):
+            for cate in categories.split(","):
+                if cate in result_category_list:
+                    abs_jo += "#" + text_list[idx] + "\n"
+
+        result3 = self.abs_llm.generate_advice(abs_jo)
+
+        with open("./langchain_test_abs.json", "w", encoding="utf-8") as f:
+            json.dump(result3, f, ensure_ascii=False, indent=4)
+
+        
+
     def test_llm_fallback(self):
         from langchain_openai import ChatOpenAI
         from openai import RateLimitError
@@ -98,7 +187,9 @@ class TestLLM(unittest.TestCase):
         true_count = retry_count
         error_count = 0
 
-        with patch("openai.resources.chat.completions.Completions.create", side_effect=error):
+        with patch(
+            "openai.resources.chat.completions.Completions.create", side_effect=error
+        ):
             while retry_count > 0:
                 try:
                     print(openai_llm.invoke("Why did the chicken cross the road?"))

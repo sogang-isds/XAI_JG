@@ -38,12 +38,14 @@ def generate_paragraph_vectors(text_list, vector_file):
     paragraph_vectors = get_embeddings(text_list)
 
     # save
+    directory_path = os.path.dirname(vector_file)
+    os.makedirs(directory_path)
     pickle.dump(paragraph_vectors, open(vector_file, "wb"))
 
     return np.array(paragraph_vectors)
 
 
-GENERATE_LABLE_PROMPT = """
+GENERATE_LABEL_PROMPT = """
 #OBJECT#
 As a lawyer, you are required to determine which #CATEGORY# a given Article of Incorporation (AOI) falls under. The AOI may fall under one or more categories, or it may not fall under any category. However, the AOI can belong to a maximum of two categories. When deciding which category the AOI falls under, focus on the title.
 
@@ -60,6 +62,52 @@ The response should be in Korean, where given categories are all in Korean.
 
 {format_instructions}
 #######
+"""
+
+GENERATE_REL_ADVICE_PROMPT = """
+#사용자 정관 조항#
+{jg}
+
+#관련 상법#
+{sb}
+{sb_tmp}
+
+######
+다음은 #사용자 정관 조항#과 그 분류, 분류에 따른 #관련 상법#이다. 너는 한국 법률 전문가로서 주어진 정관이 적절하게 작성되었는지 여부를 #관련 상법#과 비교하여 검토하여야 한다.
+#관련 상법#이 있는지 없는지 확인하라. #관련 상법#이 "관련 조항 없음" 으로 나타난 경우, "정관과 상법의 비교" 란에 "검색된 상법 없음" 으로 적어라. 그렇지 않다면 #사용자 정관 조항#에서 언급하는 것이 해당되는 모든 #관련 상법#의 조항과 비교하여 적법성을 면밀히 판단하라. 법령이 규정한 내용을 확대 해석한 정관 조항은 법령 위반 소지사항이 우려되므로 수정을 제안하라. 적법하다고 판단하였더라도, 법에서 규정한 숫자나 값을 위배하지는 않았는지 #관련 상법#의 다른 부분을 확인하고 다시 한 번 검토하여 확실한 것만 "적법성"에 상세히 이유를 적어라. (예를 들어, "~의 2분의 1 범위 내에서" 라는 말은 "~의 4분의 1 범위 내에서" 라는 범위를 초과하는 것으로, 법령 위반 소지가 우려된다.) #사용자 정관 조항#이 여러 항으로 구분되어 있다 하더라도, 전체를 고려하며 한번에 모든 조언을 생성하라.
+"정관과 상법의 비교"에는 #관련 상법#의 어떤 부분이 #사용자 정관 조항#의 적법성을 판단하는데 사용되었는지만 간략하게 적고, "관련상법 존재 유무"는 "True"로 답하라. 만약 실질적으로 #관련 상법#의 내용이 #사용자 정관 조항#의 적법성을 판단하는데 관련이 없는 경우, 그 이유를 "정관과 상법의 비교"에 적고, "관련상법 존재 유무"는 "False"로 답하라.
+만약 #사용자 정관 조항#에서 언급하고 있는 다른 정관 조항이 있다면 "타 정관 조항"에 해당 조항 번호(예: 제25조,제11조의2)를 '조' 단위까지만 기입하라. 언급하는 정관 조항의 갯수가 여러 개일 경우, #로 구분하여 답하라. 없다면 "타 정관 조항"에 "없음"이라고 답하라.
+연관된 상법이 없으면 없기 때문에 평가할 수 없다고 총평을 작성하고, 수정사항이 있다면 수정사항에 집중하여 총평을 작성하라.
+위의 요구사항을 모두 만족하는 JSON 형식으로 #RESPONSE FORMAT#에 맞게 답하라.
+
+{format_instructions}
+
+Make sure the output is a valid JSON object and follows the exact format.
+"""
+
+GENERATE_ABS_ADVICE_PROMPT = """
+[items]:
+{jg}
+
+다음은 정관의 절대적 기재사항과 관련된 정관조항들이다. 이때 절대적 기재사항과 관련된 상법은 다음과 같다. 
+
+######
+
+[상법] 제289조 (정관의 작성, 절대적 기재사항)①발기인은 정관을 작성하여 다음의 사항을 적고 각 발기인이 기명날인 또는 서명하여야 한다. 
+1. 목적 2. 상호 3. 회사가 발행할 주식의 총수 4. 액면주식을 발행하는 경우 1주의 금액 5. 회사의 설립시에 발행하는 주식의 총수 6. 본점의 소재지 7. 회사가 공고를 하는 방법 8. 발기인의 성명·주민등록번호 및 주소 
+2. ③ 회사의 공고는 관보 또는 시사에 관한 사항을 게재하는 일간신문에 하여야 한다. 다만, 회사는 그 공고를 정관으로 정하는 바에 따라 전자적 방법으로 할 수 있다. <개정 2009. 5. 28.> 
+3. ④ 회사는 제3항에 따라 전자적 방법으로 공고할 경우 대통령령으로 정하는 기간까지 계속 공고하고, 재무제표를 전자적 방법으로 공고할 경우에는 제450조에서 정한 기간까지 계속 공고하여야 한다. 다만, 공고기간 이후에도 누구나 그 내용을 열람할 수 있도록 하여야 한다. <신설 2009. 5. 28.> 
+4. ⑤ 회사가 전자적 방법으로 공고를 할 경우에는 게시 기간과 게시 내용에 대하여 증명하여야 한다. <신설 2009. 5. 28.> ⑥ 회사의 전자적 방법으로 하는 공고에 관하여 필요한 사항은 대통령령으로 정한다. 
+[항목] 1. 목적 2. 상호 3. 회사가 발행할 주식의 총수 4. 액면주식을 발행하는 경우 1주의 금액 5. 회사의 설립시에 발행하는 주식의 총수 6. 본점의 소재지 7. 회사가 공고를 하는 방법 8. 발기인의 성명·주민등록번호 및 주소 
+
+######
+
+위 상법 제289조의 1항에 해당하는 내용들이 모두 기재 되어있는지 여부 및 각 항목에 해당하는 [item]을 요약하여 출력하시오. 이 때, 발기인의 주민등록번호는 작성하지 않아도 됩니다.
+최종 적법여부에서는 어느 항목이 존재하지 않는지 확인하고 상법 제289조에 따라 추가해야할 조항이 있다면 해당 조항의 예시를 안내하시오.
+
+{format_instructions}
+
+Make sure the output is a valid JSON object and follows the exact format.
 """
 
 
@@ -85,7 +133,7 @@ class LawAdvisorLLM:
         format_instructions = output_parser.get_format_instructions()
 
         prompt = ChatPromptTemplate.from_template(
-            GENERATE_LABLE_PROMPT,
+            GENERATE_LABEL_PROMPT,
             partial_variables={"format_instructions": format_instructions},
         )
 
@@ -101,3 +149,112 @@ class LawAdvisorLLM:
         result = chain.invoke({"category": category, "jg": jg})
 
         return result["answer"]
+    
+
+class RELLegalAdvisor:
+    def __init__(self, model_name):
+        self.llm = ChatOpenAI(model=model_name)
+
+
+    def generate_advice(self, jg, sb, sb_tmp):
+
+
+        response_schemas = [
+            ResponseSchema(
+                name="적법성", description="The answer to the user's question.,"
+            ),
+            ResponseSchema(
+                name="정관과 상법의 비교", description="The answer to the user's question.,"
+            ),
+            ResponseSchema(
+                name="관련상법 존재 유무", description="The answer to the user's question.,"
+            ),
+            ResponseSchema(
+                name="타 정관 조항", description="The answer to the user's question.,"
+            ),
+            ResponseSchema(
+                name="총평", description="The answer to the user's question.,"
+            )
+        ]
+        output_parser = StructuredOutputParser.from_response_schemas(response_schemas)
+        format_instructions = output_parser.get_format_instructions()
+
+        prompt = ChatPromptTemplate.from_template(
+            GENERATE_REL_ADVICE_PROMPT,
+            partial_variables={"format_instructions": format_instructions},
+        )
+
+        chain = prompt | self.llm | output_parser
+
+        chain = chain.with_config(
+            {
+                "run_name": inspect.currentframe().f_code.co_name,
+                "tags": [self.llm.model_name],
+            }
+        )
+
+        result = chain.invoke({"jg": jg, "sb": sb, "sb_tmp":sb_tmp})
+
+        return result
+    
+
+class ABSLegalAdvisor:
+    def __init__(self, model_name):
+        self.llm = ChatOpenAI(model=model_name)
+
+
+    def generate_advice(self, jg):
+
+
+        response_schemas = [
+            ResponseSchema(
+                name="목적", description="The answer to the user's question."
+            ),
+            ResponseSchema(
+                name="상호", description="The answer to the user's question."
+            ),
+            ResponseSchema(
+                name="회사가 발행할 주식의 총수", description="The answer to the user's question."
+            ),
+            ResponseSchema(
+                name="액면주식을 발행하는 경우 1주의 금액", description="The answer to the user's question."
+            ),
+            ResponseSchema(
+                name="회사의 설립시에 발행하는 주식의 총수", description="The answer to the user's question."
+            ),
+            ResponseSchema(
+                name="본점의 소재지", description="The answer to the user's question."
+            ),
+            ResponseSchema(
+                name="회사가 공고를 하는 방법", description="The answer to the user's question."
+            ),
+            ResponseSchema(
+                name="발기인의 성명, 주소, 주민등록번호", description="The answer to the user's question."
+            ),
+            ResponseSchema(
+                name="최종 적법 여부", description="The answer to the user's question."
+            )
+        ]
+        output_parser = StructuredOutputParser.from_response_schemas(response_schemas)
+        format_instructions = output_parser.get_format_instructions()
+
+        prompt = ChatPromptTemplate.from_template(
+            GENERATE_ABS_ADVICE_PROMPT,
+            partial_variables={"format_instructions": format_instructions},
+        )
+
+        chain = prompt | self.llm | output_parser
+
+        chain = chain.with_config(
+            {
+                "run_name": inspect.currentframe().f_code.co_name,
+                "tags": [self.llm.model_name],
+            }
+        )
+
+        result = chain.invoke({"jg": jg})
+
+        return result
+
+        
+        

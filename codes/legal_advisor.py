@@ -280,15 +280,22 @@ class LegalAdvisor:
 
     def display_results(self, selected_index):
         idx = int(selected_index)
+
+        jo_text = self.data_cache[0][idx]  # 정관 내용
+        law_text = self.data_cache[1][idx]  # 상법
+        advice_text = (
+            str(self.data_cache[2][idx])  # 적법성
+            + "\n"
+            + str(self.data_cache[3][idx])  # 정관과 상법의 비교
+            + "\n"
+            + str(self.data_cache[5][idx])  # 타 정관 조항
+            + "\n"
+            + str(self.data_cache[6][idx])  # 총평
+        )
+
         return (
-            self.data_cache[0][idx],
-            self.data_cache[1][idx],
-            str(self.data_cache[2][idx])
-            + "\n"
-            + str(self.data_cache[3][idx])
-            + "\n"
-            + str(self.data_cache[5][idx])
-            + "\n"
-            + str(self.data_cache[6][idx]),
+            jo_text,
+            law_text,
+            advice_text,
             self.abs_result,
         )

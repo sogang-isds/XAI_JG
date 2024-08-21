@@ -16,7 +16,7 @@ from codes.jb_import_file import (
     extract_clause_number,
 )
 from codes.jb_use_files import DataCache
-from codes.llm import LawAdvisorLLM, generate_paragraph_vectors
+from codes.llm import LawAdvisorLLM, generate_category_text, generate_paragraph_vectors
 from common import APP_ROOT
 from config import GPT_MODEL
 from utils.utils import load_json
@@ -50,8 +50,8 @@ class TestLLM(unittest.TestCase):
             sb_law_dict,
         ) = DataCache.load_data()
 
-        text_list = list(input_jg.values())
-        paragraph_vectors = generate_paragraph_vectors(text_list, vector_file)
+        jo_text_list = list(input_jg.values())
+        paragraph_vectors = generate_paragraph_vectors(jo_text_list, vector_file)
 
         filter_input_jg = []
         pattern = r"\s*제\d+조(?:의\d+)?\s*\("
@@ -70,16 +70,22 @@ class TestLLM(unittest.TestCase):
         search_index_list = getting_bm25_with_cosine_sim(
             corpus, filter_input_jg, paragraph_vectors, doc_vectors
         )
-        result_list = [[], [], [], [], []]
+        search_result = []
+        for top_list in search_index_list:
+            searched_corpus_list = []
+            for idx in list(top_list):
+                searched_corpus_list.append(corpus[idx])
 
-        for tmp_list in search_index_list:
-            for i in range(5):
-                result_list[i].append(corpus[tmp_list[i]])
+            search_result.append(searched_corpus_list)
 
-        category_list = []
-        for i in range(len(result_list[0])):
-            tmp_idx_list = [result_list[j][i] for j in range(5)]
-            category_list.append(tmp_idx_list)
+        searched_category_list = []
+        for corpus_list in search_result:
+            searched_category_list.append(corpus_list)
+
+        for idx, (jo_text, category_list) in enumerate(
+            zip(jo_text_list, searched_category_list)
+        ):
+            category_text = generate_category_text(jg_category, category_list)
 
         result_category_list = []
         sb_list = []
@@ -90,8 +96,11 @@ class TestLLM(unittest.TestCase):
         result_advice4 = []
         result_advice5 = []
 
-        for idx, text in enumerate(text_list):
-            result = self.law_llm.generate_label(text, category_list[idx], jg_category)
+        for idx, (jo_text, category_list) in enumerate(
+            zip(jo_text_list, searched_category_list)
+        ):
+            category_text = generate_category_text(jg_category, category_list)
+            result = self.law_llm.generate_label(jo_text, category_text)
 
             print(result)
             # self.assertEqual("회사의 상호 및 명칭", result)
@@ -114,7 +123,7 @@ class TestLLM(unittest.TestCase):
             )
             sb_content_list.append(sb_content)
 
-            result2 = self.law_llm.generate_relative_advice(text, sb, sb_content)
+            result2 = self.law_llm.generate_relative_advice(jo_text, sb, sb_content)
             print(type(result2))
             result_advice1.append(result2["적법성"])
             result_advice2.append(result2["정관과 상법의 비교"])
@@ -125,7 +134,7 @@ class TestLLM(unittest.TestCase):
             print(result2)
 
         df = pd.DataFrame()
-        df["입력 정관"] = text_list
+        df["입력 정관"] = jo_text_list
         df["카테고리"] = result_category_list
         df["관련 상법"] = sb_list
         df["관련 상법시행령"] = sb_content_list
@@ -154,7 +163,7 @@ class TestLLM(unittest.TestCase):
         for idx, categories in enumerate(abs_cate_list):
             for cate in categories.split(","):
                 if cate in result_category_list:
-                    abs_jo += "#" + text_list[idx] + "\n"
+                    abs_jo += "#" + jo_text_list[idx] + "\n"
 
         result3 = self.law_llm.generate_absolute_advice(abs_jo)
 

@@ -30,7 +30,16 @@ def get_embeddings(text_list: list):
     return embeddings
 
 
-def generate_paragraph_vectors(text_list, vector_file):
+def generate_paragraph_vectors(text_list: list, vector_file: str):
+    """Generate paragraph vectors for a list of text
+
+    Args:
+        text_list (list): list of text
+        vector_file (str): file path to save the paragraph vectors
+
+    Returns:
+        np.array: paragraph vectors
+    """
     if os.path.exists(vector_file):
         paragraph_vectors = pickle.load(open(vector_file, "rb"))
         return np.array(paragraph_vectors)
@@ -39,7 +48,7 @@ def generate_paragraph_vectors(text_list, vector_file):
 
     # save
     directory_path = os.path.dirname(vector_file)
-    os.makedirs(directory_path)
+    os.makedirs(directory_path, exist_ok=True)
     pickle.dump(paragraph_vectors, open(vector_file, "wb"))
 
     return np.array(paragraph_vectors)

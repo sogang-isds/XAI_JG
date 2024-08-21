@@ -1,11 +1,10 @@
 import json
-import pickle
 import re
 import os
 import pandas as pd
 import openai
 
-from codes.llm import get_embeddings
+from codes.llm import generate_paragraph_vectors
 from utils.utils import load_json
 from .jb_import_file import *
 from .jb_use_files import *
@@ -24,8 +23,9 @@ class LegalAdvisor:
         self.abs_file = os.path.join(cache_dir, "abs_result.txt")
 
         self.input_jg = load_json(input_file)
+        text_list = list(self.input_jg.values())
 
-        self.paragraph_vectors = self.generate_paragraph_vectors()
+        self.paragraph_vectors = generate_paragraph_vectors(text_list, self.vector_file)
 
         if os.path.exists(self.cache_file):
             df = pd.read_csv(self.cache_file)
@@ -64,19 +64,6 @@ class LegalAdvisor:
 
     def get_jo_indices(self):
         return [str(i) for i in self.data_cache[0].index]
-
-    def generate_paragraph_vectors(self):
-        if os.path.exists(self.vector_file):
-            paragraph_vectors = pickle.load(open(self.vector_file, "rb"))
-            return np.array(paragraph_vectors)
-
-        text_list = list(self.input_jg.values())
-        paragraph_vectors = get_embeddings(text_list)
-
-        # save
-        pickle.dump(paragraph_vectors, open(self.vector_file, "wb"))
-
-        return np.array(paragraph_vectors)
 
     def res_advice(self, df):
         results = []

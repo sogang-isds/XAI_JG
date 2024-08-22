@@ -19,7 +19,7 @@ from codes.legal_advisor import filter_jo_text
 from codes.llm import LawAdvisorLLM, generate_category_text, generate_paragraph_vectors
 from common import APP_ROOT
 from config import GPT_MODEL
-from utils.utils import load_json
+from utils.utils import load_json, save_to_json
 
 
 class TestLLM(unittest.TestCase):
@@ -33,7 +33,8 @@ class TestLLM(unittest.TestCase):
         input_file = os.path.join(APP_ROOT, "data/company/0_list_jo.json")
 
         filename = os.path.basename(input_file)
-        cache_dir = os.path.join(APP_ROOT, "data_cache", filename)
+        cache_dir = os.path.join(APP_ROOT, "data_cache/test", filename)
+        os.makedirs(cache_dir, exist_ok=True)
 
         vector_file = os.path.join(cache_dir, "paragraph_embedding.pkl")
 
@@ -42,12 +43,8 @@ class TestLLM(unittest.TestCase):
         (
             jg_sb_dict,
             ref_sb,
-            idx_sb_dict,
-            standard_jg_list,
             jg_category,
-            rewritting_query,
-            sb_law,
-            sb_law_dict,
+            sb_law
         ) = DataCache.load_data()
 
         jo_text_list = list(input_jg.values())
@@ -94,9 +91,6 @@ class TestLLM(unittest.TestCase):
             category_text = generate_category_text(jg_category, category_list)
             result = self.law_llm.generate_label(jo_text, category_text)
 
-            print(result)
-            # self.assertEqual("회사의 상호 및 명칭", result)
-
             result_category_list.append(result)
 
             sb_numbers = get_jg_value(result, jg_sb_dict)
@@ -134,7 +128,8 @@ class TestLLM(unittest.TestCase):
         df["타 정관 조항"] = result_advice4
         df["총평"] = result_advice5
 
-        df.to_csv("./langchain_test.csv")
+        result_path = os.path.join(cache_dir, "final_result.csv")
+        df.to_csv(result_path)
 
         ### 절대적 기재사항 조언 파트 ###
         abs_cate_list = [
@@ -155,10 +150,11 @@ class TestLLM(unittest.TestCase):
                 if cate in result_category_list:
                     abs_jo += "#" + jo_text_list[idx] + "\n"
 
-        result3 = self.law_llm.generate_absolute_advice(abs_jo)
+        abs_result = self.law_llm.generate_absolute_advice(abs_jo)
 
-        with open("./langchain_test_abs.json", "w", encoding="utf-8") as f:
-            json.dump(result3, f, ensure_ascii=False, indent=4)
+        result_path = os.path.join(cache_dir, "abs_result.json") 
+        save_to_json(abs_result, result_path)
+        
 
     def test_llm_fallback(self):
         from langchain_openai import ChatOpenAI

@@ -78,35 +78,22 @@ class LegalAdvisor:
         return [str(i) for i in self.data_cache[0].index]
 
     def generate_advice(self):
-        (
-            jg_sb_dict,
-            ref_sb,
-            jg_category,
-            sb_law
-        ) = DataLoader.load_data()
-
-        paragraph_vectors = generate_paragraph_vectors(
-            self.jo_text_list, self.vector_file
-        )
+        (jg_sb_dict, ref_sb, jg_category, sb_law) = DataLoader.load_data()
 
         filtered_jo_text_list = filter_jo_text(self.jo_text_list)
 
         corpus = list(jg_category.keys())
 
         search_index_list = getting_bm25_with_cosine_sim(
-            corpus, filtered_jo_text_list, paragraph_vectors, self.doc_vectors
+            corpus, filtered_jo_text_list, self.paragraph_vectors, self.doc_vectors
         )
-        searched_result = []
+        searched_results = []
         for top_list in search_index_list:  # top_list: 5개의 상위 인덱스
             searched_corpus_list = []
             for idx in list(top_list):
                 searched_corpus_list.append(corpus[idx])
 
-            searched_result.append(searched_corpus_list)
-
-        searched_category_list = []
-        for corpus_list in searched_result:
-            searched_category_list.append(corpus_list)
+            searched_results.append(searched_corpus_list)
 
         result_category_list = []
         sb_list = []
@@ -118,14 +105,14 @@ class LegalAdvisor:
         result_advice5 = []
 
         for idx, (jo_text, category_list) in enumerate(
-            zip(self.jo_text_list, searched_category_list)
+            zip(self.jo_text_list, searched_results)
         ):
             category_text = generate_category_text(jg_category, category_list)
-            result = self.law_llm.generate_label(jo_text, category_text)
+            category_result = self.law_llm.generate_category_label(jo_text, category_text)
 
-            result_category_list.append(result)
+            result_category_list.append(category_result)
 
-            sb_numbers = get_jg_value(result, jg_sb_dict)
+            sb_numbers = get_sb_numbers(category_result, jg_sb_dict)
 
             ref_sb_dict = {}
             for line in ref_sb:
@@ -141,13 +128,13 @@ class LegalAdvisor:
             )
             sb_content_list.append(sb_content)
 
-            result2 = self.law_llm.generate_relative_advice(jo_text, sb, sb_content)
+            rel_result = self.law_llm.generate_relative_advice(jo_text, sb, sb_content)
 
-            result_advice1.append(result2["적법성"])
-            result_advice2.append(result2["정관과 상법의 비교"])
-            result_advice3.append(result2["관련상법 존재 유무"])
-            result_advice4.append(result2["타 정관 조항"])
-            result_advice5.append(result2["총평"])
+            result_advice1.append(rel_result["적법성"])
+            result_advice2.append(rel_result["정관과 상법의 비교"])
+            result_advice3.append(rel_result["관련상법 존재 유무"])
+            result_advice4.append(rel_result["타 정관 조항"])
+            result_advice5.append(rel_result["총평"])
 
         df = pd.DataFrame()
         df["입력 정관"] = self.jo_text_list

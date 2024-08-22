@@ -7,6 +7,8 @@ from langchain_core.prompts import ChatPromptTemplate
 import numpy as np
 from openai import OpenAI
 
+from logger import logger
+
 
 def get_embedding(text):
     client = OpenAI()
@@ -134,6 +136,10 @@ class LawAdvisorLLM:
         self.embeddings = OpenAIEmbeddings(model="text-embedding-3-large")
 
     def generate_label(self, jo_text, category_text):
+        # 로깅을 위한 정보
+        current_class_name = self.__class__.__name__
+        current_method_name = inspect.currentframe().f_code.co_name
+        
         response_schemas = [
             ResponseSchema(
                 name="answer", description="The answer to the user's question."
@@ -157,11 +163,18 @@ class LawAdvisorLLM:
         )
 
         result = chain.invoke({"category": category_text, "jg": jo_text})
+        logger.debug(f'{current_class_name}.{current_method_name} - result: {result}')
 
         return result["answer"]
 
     def generate_relative_advice(self, jg, sb, sb_tmp):
-
+        """
+        상대적 기재사항에 대한 LLM 조언 생성
+        """
+        # 로깅을 위한 정보
+        current_class_name = self.__class__.__name__
+        current_method_name = inspect.currentframe().f_code.co_name
+        
         response_schemas = [
             ResponseSchema(
                 name="적법성", description="The answer to the user's question.,"
@@ -199,11 +212,18 @@ class LawAdvisorLLM:
         )
 
         result = chain.invoke({"jg": jg, "sb": sb, "sb_tmp": sb_tmp})
+        logger.debug(f'{current_class_name}.{current_method_name} - result: {result}')
 
         return result
 
     def generate_absolute_advice(self, jg):
-
+        """
+        절대적 기재사항에 대한 LLM 조언 생성
+        """
+        # 로깅을 위한 정보
+        current_class_name = self.__class__.__name__
+        current_method_name = inspect.currentframe().f_code.co_name
+        
         response_schemas = [
             ResponseSchema(
                 name="목적", description="The answer to the user's question."
@@ -256,5 +276,6 @@ class LawAdvisorLLM:
         )
 
         result = chain.invoke({"jg": jg})
+        logger.debug(f'{current_class_name}.{current_method_name} - result: {result}')
 
         return result

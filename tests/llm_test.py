@@ -8,7 +8,6 @@ import json
 from codes.jb_import_file import (
     getting_bm25_with_cosine_sim,
     open_vector,
-    remove_first_match,
     get_jg_value,
     replace_jg_value,
     find_law_content,
@@ -117,14 +116,12 @@ class TestLLM(unittest.TestCase):
             sb_content_list.append(sb_content)
 
             result2 = self.law_llm.generate_relative_advice(jo_text, sb, sb_content)
-            print(type(result2))
+
             result_advice1.append(result2["적법성"])
             result_advice2.append(result2["정관과 상법의 비교"])
             result_advice3.append(result2["관련상법 존재 유무"])
             result_advice4.append(result2["타 정관 조항"])
             result_advice5.append(result2["총평"])
-
-            print(result2)
 
         df = pd.DataFrame()
         df["입력 정관"] = jo_text_list

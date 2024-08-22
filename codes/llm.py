@@ -100,8 +100,6 @@ GENERATE_REL_ADVICE_PROMPT = """
 위의 요구사항을 모두 만족하는 JSON 형식으로 #RESPONSE FORMAT#에 맞게 답하라.
 
 {format_instructions}
-
-Make sure the output is a valid JSON object and follows the exact format.
 """
 
 GENERATE_ABS_ADVICE_PROMPT = """
@@ -125,8 +123,6 @@ GENERATE_ABS_ADVICE_PROMPT = """
 최종 적법여부에서는 어느 항목이 존재하지 않는지 확인하고 상법 제289조에 따라 추가해야할 조항이 있다면 해당 조항의 예시를 안내하시오.
 
 {format_instructions}
-
-Make sure the output is a valid JSON object and follows the exact format.
 """
 
 

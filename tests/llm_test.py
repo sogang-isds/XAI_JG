@@ -14,7 +14,7 @@ from codes.jb_import_file import (
     map_law_to_sb_dict,
     extract_clause_number,
 )
-from codes.jb_use_files import DataCache
+from codes.jb_use_files import DataLoader
 from codes.legal_advisor import filter_jo_text
 from codes.llm import LawAdvisorLLM, generate_category_text, generate_paragraph_vectors
 from common import APP_ROOT
@@ -45,7 +45,7 @@ class TestLLM(unittest.TestCase):
             ref_sb,
             jg_category,
             sb_law
-        ) = DataCache.load_data()
+        ) = DataLoader.load_data()
 
         jo_text_list = list(input_jg.values())
         paragraph_vectors = generate_paragraph_vectors(jo_text_list, vector_file)

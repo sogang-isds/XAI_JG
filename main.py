@@ -1,7 +1,7 @@
 import argparse
 
 from codes.gradio_interface import GradioInterface
-from codes.jb_use_files import DataCache
+from codes.jb_use_files import DataLoader
 
 
 def main(args):
@@ -12,7 +12,7 @@ def main(args):
     else:
         companies = "all.txt"
 
-    comp = DataCache.load_company_list(companies)
+    comp = DataLoader.load_company_list(companies)
 
     interface = GradioInterface(output_dir)
     interface.create_interface(comp)

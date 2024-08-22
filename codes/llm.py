@@ -131,7 +131,10 @@ class LawAdvisorLLM:
         self.llm = ChatOpenAI(model=model_name)
         self.embeddings = OpenAIEmbeddings(model="text-embedding-3-large")
 
-    def generate_label(self, jo_text, category_text):
+    def generate_category_label(self, jo_text, category_text):
+        """
+        카테고리 후보 목록에서 조항과 관련된 카테고리 1개를 선택
+        """
         # 로깅을 위한 정보
         current_class_name = self.__class__.__name__
         current_method_name = inspect.currentframe().f_code.co_name

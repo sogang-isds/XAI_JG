@@ -1,11 +1,9 @@
-import json
 import re
 import os
 import pandas as pd
-import openai
 
 from codes.llm import LawAdvisorLLM, generate_category_text, generate_paragraph_vectors
-from utils.utils import load_json
+from utils.utils import load_json, save_to_json
 from .jb_import_file import *
 from .jb_use_files import *
 
@@ -22,15 +20,15 @@ def filter_jo_text(jo_text_list):
 class LegalAdvisor:
     def __init__(self, input_file, cache_dir="tmp", gpt_model="gpt-4o"):
         self.law_llm = LawAdvisorLLM(model_name=gpt_model)
-        self.cache_dir = cache_dir
 
+        # 캐시 디렉토리 생성
         filename = os.path.basename(input_file)
-        cache_dir = os.path.join(self.cache_dir, filename)
-        os.makedirs(cache_dir, exist_ok=True)
+        self.cache_dir = os.path.join(cache_dir, filename)
+        os.makedirs(self.cache_dir, exist_ok=True)
 
-        self.cache_file = os.path.join(cache_dir, f"rel_cache.csv")
-        self.vector_file = os.path.join(cache_dir, "paragraph_embedding.pkl")
-        self.abs_file = os.path.join(cache_dir, "abs_result.txt")
+        self.cache_file = os.path.join(self.cache_dir, f"cache_result.csv")
+        self.vector_file = os.path.join(self.cache_dir, "paragraph_embedding.pkl")
+        self.abs_file = os.path.join(self.cache_dir, "abs_result.json")
 
         self.input_jg = load_json(input_file)
         self.jo_text_list = list(self.input_jg.values())
@@ -52,21 +50,21 @@ class LegalAdvisor:
         if os.path.exists(self.cache_file):
             df = pd.read_csv(self.cache_file)
             self.data_cache = (
-                df["정관"],
-                df["상법"],
+                df["입력 정관"],
+                df["관련 상법"],
                 df["적법성"],
                 df["정관과 상법의 비교"],
                 df["관련상법 존재 유무"],
                 df["타 정관 조항"],
                 df["총평"],
             )
-            with open(self.abs_file, "r") as f:
-                self.abs_result = f.read()
+            self.abs_result = load_json(self.abs_file)
+
         else:
-            df, standard_list = self.generate_advice()
+            df, abs_result = self.generate_advice()
             self.data_cache = (
-                df["정관"],
-                df["상법"],
+                df["입력 정관"],
+                df["관련 상법"],
                 df["적법성"],
                 df["정관과 상법의 비교"],
                 df["관련상법 존재 유무"],
@@ -74,111 +72,10 @@ class LegalAdvisor:
                 df["총평"],
             )
             df.to_csv(self.cache_file, index=False)
-
-            abs_input_jgs = ""
-            for idx, row in df.iterrows():
-                if idx in standard_list:
-                    abs_input_jgs += f"index: {idx}\n정관 조항: {row['정관']}\n"
-
-            self.abs_result = self.ad_advice(abs_input_jgs)
-            with open(self.abs_file, "w") as f:
-                f.write(self.abs_result)
+            self.abs_result = abs_result
 
     def get_jo_indices(self):
         return [str(i) for i in self.data_cache[0].index]
-
-    def res_advice(self, df):
-        results = []
-        for index, row in df.iterrows():
-            prompt = f"""#사용자 정관 조항#
-{row['정관']}
-
-#관련 상법#
-{row['상법']}
-{row['상법시행령']}
-
-#RESPONSE FORMAT#
-{{"적법성" : "",
-"정관과 상법의 비교": "",
-"관련상법 존재 유무" : "",
-"타 정관 조항" : "",
-"총평" : ""
-}}
-######
-다음은 #사용자 정관 조항#과 그 분류, 분류에 따른 #관련 상법#이다. 너는 한국 법률 전문가로서 주어진 정관이 적절하게 작성되었는지 여부를 #관련 상법#과 비교하여 검토하여야 한다.
-#관련 상법#이 있는지 없는지 확인하라. #관련 상법#이 "관련 조항 없음" 으로 나타난 경우, "정관과 상법의 비교" 란에 "검색된 상법 없음" 으로 적어라. 그렇지 않다면 #사용자 정관 조항#에서 언급하는 것이 해당되는 모든 #관련 상법#의 조항과 비교하여 적법성을 면밀히 판단하라. 법령이 규정한 내용을 확대 해석한 정관 조항은 법령 위반 소지사항이 우려되므로 수정을 제안하라. 적법하다고 판단하였더라도, 법에서 규정한 숫자나 값을 위배하지는 않았는지 #관련 상법#의 다른 부분을 확인하고 다시 한 번 검토하여 확실한 것만 "적법성"에 상세히 이유를 적어라. (예를 들어, "~의 2분의 1 범위 내에서" 라는 말은 "~의 4분의 1 범위 내에서" 라는 범위를 초과하는 것으로, 법령 위반 소지가 우려된다.) #사용자 정관 조항#이 여러 항으로 구분되어 있다 하더라도, 전체를 고려하며 한번에 모든 조언을 생성하라.
-"정관과 상법의 비교"에는 #관련 상법#의 어떤 부분이 #사용자 정관 조항#의 적법성을 판단하는데 사용되었는지만 간략하게 적고, "관련상법 존재 유무"는 "True"로 답하라. 만약 실질적으로 #관련 상법#의 내용이 #사용자 정관 조항#의 적법성을 판단하는데 관련이 없는 경우, 그 이유를 "정관과 상법의 비교"에 적고, "관련상법 존재 유무"는 "False"로 답하라.
-만약 #사용자 정관 조항#에서 언급하고 있는 다른 정관 조항이 있다면 "타 정관 조항"에 해당 조항 번호(예: 제25조,제11조의2)를 '조' 단위까지만 기입하라. 언급하는 정관 조항의 갯수가 여러 개일 경우, #로 구분하여 답하라. 없다면 "타 정관 조항"에 "없음"이라고 답하라.
-연관된 상법이 없으면 없기 때문에 평가할 수 없다고 총평을 작성하고, 수정사항이 있다면 수정사항에 집중하여 총평을 작성하라.
-위의 요구사항을 모두 만족하는 JSON 형식으로 #RESPONSE FORMAT#에 맞게 답하라."""
-            res = openai.chat.completions.create(
-                model="gpt-4o",
-                messages=[{"role": "user", "content": prompt}],
-                temperature=0.1,
-            )
-
-            results.append(res.choices[0].message.content)
-
-        (
-            df["적법성"],
-            df["정관과 상법의 비교"],
-            df["관련상법 존재 유무"],
-            df["타 정관 조항"],
-            df["총평"],
-        ) = self.formatting_response(results)
-
-        return df
-
-    def formatting_response(self, results):
-        final_res = []
-        for res in results:
-            try:
-                res = res.replace("```json", "").replace("```", "")
-                res = json.loads(res)
-                final_res.append(
-                    [
-                        res["적법성"],
-                        res["정관과 상법의 비교"],
-                        res["관련상법 존재 유무"],
-                        res["타 정관 조항"],
-                        res["총평"],
-                    ]
-                )
-            except:
-                final_res.append(["", "", "", "", ""])
-
-        return zip(*final_res)
-
-    def process_data(self, jg_category):
-        corpus = list(jg_category.keys())
-
-        search_index_list = getting_bm25_with_cosine_sim(
-            corpus, self.filtered_jo_text_list, self.paragraph_vectors, self.doc_vectors
-        )
-        searched_result = []
-        for top_list in search_index_list:  # top_list: 5개의 상위 인덱스
-            searched_corpus_list = []
-            for idx in list(top_list):
-                searched_corpus_list.append(corpus[idx])
-
-            searched_result.append(searched_corpus_list)
-
-        searched_category_list = []
-        for corpus_list in searched_result:
-            searched_category_list.append(corpus_list)
-
-        res_list = []
-        for idx, (jo_text, category_list) in enumerate(
-            zip(self.jo_text_list, searched_category_list)
-        ):
-            category_text = generate_category_text(jg_category, category_list)
-            result = self.law_llm.generate_label(jo_text, category_text)
-
-            res_list.append(result)
-
-        first_result = pd.DataFrame({"정관": self.jo_text_list, "Category": res_list})
-
-        return first_result
 
     def generate_advice(self):
         (
@@ -192,9 +89,86 @@ class LegalAdvisor:
             sb_law_dict,
         ) = DataCache.load_data()
 
-        first_result = self.process_data(jg_category)
+        paragraph_vectors = generate_paragraph_vectors(
+            self.jo_text_list, self.vector_file
+        )
 
-        cate_list = [
+        filtered_jo_text_list = filter_jo_text(self.jo_text_list)
+
+        corpus = list(jg_category.keys())
+
+        search_index_list = getting_bm25_with_cosine_sim(
+            corpus, filtered_jo_text_list, paragraph_vectors, self.doc_vectors
+        )
+        searched_result = []
+        for top_list in search_index_list:  # top_list: 5개의 상위 인덱스
+            searched_corpus_list = []
+            for idx in list(top_list):
+                searched_corpus_list.append(corpus[idx])
+
+            searched_result.append(searched_corpus_list)
+
+        searched_category_list = []
+        for corpus_list in searched_result:
+            searched_category_list.append(corpus_list)
+
+        result_category_list = []
+        sb_list = []
+        sb_content_list = []
+        result_advice1 = []
+        result_advice2 = []
+        result_advice3 = []
+        result_advice4 = []
+        result_advice5 = []
+
+        for idx, (jo_text, category_list) in enumerate(
+            zip(self.jo_text_list, searched_category_list)
+        ):
+            category_text = generate_category_text(jg_category, category_list)
+            result = self.law_llm.generate_label(jo_text, category_text)
+
+            result_category_list.append(result)
+
+            sb_numbers = get_jg_value(result, jg_sb_dict)
+
+            ref_sb_dict = {}
+            for line in ref_sb:
+                match = re.match(r"(제\d+조의?\d*)", line)
+                if match:
+                    ref_sb_dict[match.group(1)] = line
+            sb = replace_jg_value(sb_numbers, ref_sb_dict)
+
+            sb_list.append(sb)
+
+            sb_content = find_law_content(
+                map_law_to_sb_dict(extract_clause_number(sb)), sb_law
+            )
+            sb_content_list.append(sb_content)
+
+            result2 = self.law_llm.generate_relative_advice(jo_text, sb, sb_content)
+
+            result_advice1.append(result2["적법성"])
+            result_advice2.append(result2["정관과 상법의 비교"])
+            result_advice3.append(result2["관련상법 존재 유무"])
+            result_advice4.append(result2["타 정관 조항"])
+            result_advice5.append(result2["총평"])
+
+        df = pd.DataFrame()
+        df["입력 정관"] = self.jo_text_list
+        df["카테고리"] = result_category_list
+        df["관련 상법"] = sb_list
+        df["관련 상법시행령"] = sb_content_list
+        df["적법성"] = result_advice1
+        df["정관과 상법의 비교"] = result_advice2
+        df["관련상법 존재 유무"] = result_advice3
+        df["타 정관 조항"] = result_advice4
+        df["총평"] = result_advice5
+
+        result_path = os.path.join(self.cache_dir, "final_result.csv")
+        df.to_csv(result_path)
+
+        ### 절대적 기재사항 조언 파트 ###
+        abs_cate_list = [
             "회사의 상호 및 명칭",
             "회사의 목적",
             "회사의 소재지",
@@ -204,80 +178,18 @@ class LegalAdvisor:
             "회사의 설립시에 발행하는 주식의 총수",
             "발기인의 성명, 주소, 주민등록번호",
         ]
-        standard_list = []
-        full_list = [i for i in range(len(first_result))]
 
-        for idx, i in enumerate(first_result["Category"]):
-            categories = i.split("#")
-            for category in categories:
-                if category in cate_list:
-                    standard_list.append(idx)
+        abs_jo = ""
 
-        corpus = list(jg_category.keys())
-        query_list = []
+        for idx, categories in enumerate(abs_cate_list):
+            for cate in categories.split(","):
+                if cate in result_category_list:
+                    abs_jo += "#" + self.jo_text_list[idx] + "\n"
 
-        for i in range(len(first_result)):
-            query_list.append(list(jg_category.keys())[i])
+        abs_result = self.law_llm.generate_absolute_advice(abs_jo)
+        save_to_json(abs_result, self.abs_file)
 
-        paragraph_vectors = self.paragraph_vectors[full_list]
-
-        search_index_list = getting_bm25_with_cosine_sim(
-            corpus, query_list, paragraph_vectors, self.doc_vectors
-        )
-        result_list = [[], [], [], [], []]
-
-        for tmp_list in search_index_list:
-            for i in range(5):
-                result_list[i].append(list(jg_category.keys())[tmp_list[i]])
-        res_df = first_result.copy()
-        res_df["상법"] = res_df["Category"].apply(lambda x: get_jg_value(x, jg_sb_dict))
-
-        ref_sb_dict = {}
-        for line in ref_sb:
-            match = re.match(r"(제\d+조의?\d*)", line)
-            if match:
-                ref_sb_dict[match.group(1)] = line
-
-        res_df["상법"] = res_df["상법"].apply(
-            lambda x: replace_jg_value(x, ref_sb_dict)
-        )
-        res_df["상법시행령"] = res_df["상법"].apply(
-            lambda x: find_law_content(
-                map_law_to_sb_dict(extract_clause_number(x)), sb_law
-            )
-        )
-        final_df = self.res_advice(res_df)
-
-        return final_df, standard_list
-
-    def ad_advice(self, input_jg):
-        prompt = f"""#Category#
-[items]:
-{input_jg}
-
-다음은 정관의 절대적 기재사항과 관련된 정관조항들이다. 이때 절대적 기재사항과 관련된 상법은 다음과 같다. 
-
-######
-
-[상법] 제289조 (정관의 작성, 절대적 기재사항)①발기인은 정관을 작성하여 다음의 사항을 적고 각 발기인이 기명날인 또는 서명하여야 한다. 
-1. 목적 2. 상호 3. 회사가 발행할 주식의 총수 4. 액면주식을 발행하는 경우 1주의 금액 5. 회사의 설립시에 발행하는 주식의 총수 6. 본점의 소재지 7. 회사가 공고를 하는 방법 8. 발기인의 성명·주민등록번호 및 주소 
-2. ③ 회사의 공고는 관보 또는 시사에 관한 사항을 게재하는 일간신문에 하여야 한다. 다만, 회사는 그 공고를 정관으로 정하는 바에 따라 전자적 방법으로 할 수 있다. <개정 2009. 5. 28.> 
-3. ④ 회사는 제3항에 따라 전자적 방법으로 공고할 경우 대통령령으로 정하는 기간까지 계속 공고하고, 재무제표를 전자적 방법으로 공고할 경우에는 제450조에서 정한 기간까지 계속 공고하여야 한다. 다만, 공고기간 이후에도 누구나 그 내용을 열람할 수 있도록 하여야 한다. <신설 2009. 5. 28.> 
-4. ⑤ 회사가 전자적 방법으로 공고를 할 경우에는 게시 기간과 게시 내용에 대하여 증명하여야 한다. <신설 2009. 5. 28.> ⑥ 회사의 전자적 방법으로 하는 공고에 관하여 필요한 사항은 대통령령으로 정한다. 
-[항목] 1. 목적 2. 상호 3. 회사가 발행할 주식의 총수 4. 액면주식을 발행하는 경우 1주의 금액 5. 회사의 설립시에 발행하는 주식의 총수 6. 본점의 소재지 7. 회사가 공고를 하는 방법 8. 발기인의 성명·주민등록번호 및 주소 
-
-[상법] 제329조(자본금의 구성)① 회사는 정관으로 정한 경우에는 주식의 전부를 무액면주식으로 발행할 수 있다. 다만, 무액면주식을 발행하는 경우에는 액면주식을 발행할 수 없다.
-② 액면주식의 금액은 균일하여야 한다.
-③ 액면주식 1주의 금액은 100원 이상으로 하여야 한다.
-④ 회사는 정관으로 정하는 바에 따라 발행된 액면주식을 무액면주식으로 전환하거나 무액면주식을 액면주식으로 전환할 수 있다.
-⑤ 제4항의 경우에는 제440조, 제441조 본문 및 제442조를 준용한다.
-######
-
-위 상법 제289조의 주어진 [항목]들이 모두 적절히 기재되어 있는지 확인하고, 특히 [항목] 4.의 경우 상법 제329조에 기반하여 확인하고, 모두 적절히 작성되어 있는지 그렇지 않은 지에 대해서 답변하시오. 이 때, 발기인의 주민등록번호는 작성하지 않아도 됩니다.
-존재하지 않는다면 어느 항목이 존재하지 않는지, 해당 항목에 대해서 어떤 수정사항이 존재하는지 답변하시오.
-        """
-        res = generate_gpt("gpt-4o", prompt)
-        return res
+        return df, abs_result
 
     def display_results(self, selected_index):
         idx = int(selected_index)

@@ -26,10 +26,6 @@ class DataCache:
             jg_sb_dict = json.load(f)
         with open(os.path.join(APP_ROOT, "data/sangbub_jo_prompt.json"), "r") as f:
             ref_sb = json.load(f)
-        with open(os.path.join(APP_ROOT, "data/sb_name_index.json"), "r") as f:
-            idx_sb_dict = json.load(f)
-        with open(os.path.join(APP_ROOT, "data/standard_large_list_jo.json"), "r") as f:
-            standard_jg_list = json.load(f)
         with open(
             os.path.join(
                 APP_ROOT, "data/category_rewriting_include_sb_rel_gpt_0802.json"
@@ -39,24 +35,12 @@ class DataCache:
             jg_category = json.load(f)
         with open(os.path.join(APP_ROOT, "data/law_articles.json"), "r") as f:
             sb_law = json.load(f)
-        with open(os.path.join(APP_ROOT, "data/matched_laws.json"), "r") as f:
-            sb_law_dict = json.load(f)
-
-        rewritting_query = pd.read_csv(
-            os.path.join(
-                APP_ROOT, "data/category_rewriting_include_sb_rel_gpt_0802.csv"
-            )
-        )
-
+        
         return (
             jg_sb_dict,
             ref_sb,
-            idx_sb_dict,
-            standard_jg_list,
             jg_category,
-            rewritting_query,
-            sb_law,
-            sb_law_dict,
+            sb_law
         )
 
     @staticmethod

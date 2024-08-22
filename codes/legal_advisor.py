@@ -81,12 +81,8 @@ class LegalAdvisor:
         (
             jg_sb_dict,
             ref_sb,
-            idx_sb_dict,
-            standard_jg_list,
             jg_category,
-            rewritting_query,
-            sb_law,
-            sb_law_dict,
+            sb_law
         ) = DataCache.load_data()
 
         paragraph_vectors = generate_paragraph_vectors(

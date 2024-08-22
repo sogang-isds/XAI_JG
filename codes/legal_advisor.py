@@ -83,7 +83,7 @@ class LegalAdvisor:
             ref_sb,
             jg_category,
             sb_law
-        ) = DataCache.load_data()
+        ) = DataLoader.load_data()
 
         paragraph_vectors = generate_paragraph_vectors(
             self.jo_text_list, self.vector_file

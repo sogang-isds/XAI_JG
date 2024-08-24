@@ -169,8 +169,8 @@ def getting_bm25_with_cosine_sim(corpus, query_list, paragraph_vectors, doc_vect
         for scores in doc_scores
     ]
 
-    bm25_weight = 0.5
-    embedding_weight = 0.5
+    bm25_weight = 0.2
+    embedding_weight = 0.8
 
     idx_list = []
 

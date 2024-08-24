@@ -56,10 +56,10 @@ def generate_paragraph_vectors(text_list: list, vector_file: str):
     return np.array(paragraph_vectors)
 
 
-def generate_category_text(jg_category, category_list):
+def generate_category_text(rewritten_jg, category_list):
     category_text = ""
     for category in category_list:
-        category_text += f"* {jg_category[category]}\n"
+        category_text += f"* {rewritten_jg[rewritten_jg['generated 조항'] == category]['Details'].item()}\n"
     category_text += "* 관련 조항 없음"
     return category_text
 
@@ -128,7 +128,8 @@ GENERATE_ABS_ADVICE_PROMPT = """
 
 class LawAdvisorLLM:
     def __init__(self, model_name):
-        self.llm = ChatOpenAI(model=model_name)
+        self.llm = ChatOpenAI(model=model_name, temperature=0.5)
+        self.llm_pred_cate = ChatOpenAI(model=model_name, temperature=0.15)
         self.embeddings = OpenAIEmbeddings(model="text-embedding-3-large")
 
     def generate_category_label(self, jo_text, category_text):
@@ -138,7 +139,7 @@ class LawAdvisorLLM:
         # 로깅을 위한 정보
         current_class_name = self.__class__.__name__
         current_method_name = inspect.currentframe().f_code.co_name
-        
+
         response_schemas = [
             ResponseSchema(
                 name="answer", description="The answer to the user's question."
@@ -152,17 +153,17 @@ class LawAdvisorLLM:
             partial_variables={"format_instructions": format_instructions},
         )
 
-        chain = prompt | self.llm | output_parser
+        chain = prompt | self.llm_pred_cate | output_parser
 
         chain = chain.with_config(
             {
                 "run_name": inspect.currentframe().f_code.co_name,
-                "tags": [self.llm.model_name],
+                "tags": [self.llm_pred_cate.model_name],
             }
         )
 
         result = chain.invoke({"category": category_text, "jg": jo_text})
-        logger.debug(f'{current_class_name}.{current_method_name} - result: {result}')
+        logger.debug(f"{current_class_name}.{current_method_name} - result: {result}")
 
         return result["answer"]
 
@@ -173,7 +174,7 @@ class LawAdvisorLLM:
         # 로깅을 위한 정보
         current_class_name = self.__class__.__name__
         current_method_name = inspect.currentframe().f_code.co_name
-        
+
         response_schemas = [
             ResponseSchema(
                 name="적법성", description="The answer to the user's question.,"
@@ -211,7 +212,7 @@ class LawAdvisorLLM:
         )
 
         result = chain.invoke({"jg": jg, "sb": sb, "sb_tmp": sb_tmp})
-        logger.debug(f'{current_class_name}.{current_method_name} - result: {result}')
+        logger.debug(f"{current_class_name}.{current_method_name} - result: {result}")
 
         return result
 
@@ -222,7 +223,7 @@ class LawAdvisorLLM:
         # 로깅을 위한 정보
         current_class_name = self.__class__.__name__
         current_method_name = inspect.currentframe().f_code.co_name
-        
+
         response_schemas = [
             ResponseSchema(
                 name="목적", description="The answer to the user's question."
@@ -275,6 +276,6 @@ class LawAdvisorLLM:
         )
 
         result = chain.invoke({"jg": jg})
-        logger.debug(f'{current_class_name}.{current_method_name} - result: {result}')
+        logger.debug(f"{current_class_name}.{current_method_name} - result: {result}")
 
         return result

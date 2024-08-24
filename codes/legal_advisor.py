@@ -6,6 +6,7 @@ from codes.llm import LawAdvisorLLM, generate_category_text, generate_paragraph_
 from utils.utils import load_json, save_to_json
 from .jb_import_file import *
 from .jb_use_files import *
+import pickle
 
 
 def filter_jo_text(jo_text_list):
@@ -40,12 +41,15 @@ class LegalAdvisor:
         # 조 이름의 앞부분이 번호 제거된 텍스트 리스트
         self.filtered_jo_text_list = filter_jo_text(self.jo_text_list)
 
-        self.doc_vectors = open_vector(
-            os.path.join(
-                APP_ROOT,
-                "data/embedding_category_rewriting_include_sb_all_gpt_0802.txt",
-            )
-        )
+        # self.doc_vectors = open_vector(
+        #     os.path.join(
+        #         APP_ROOT,
+        #         "data/embedding_category_rewriting_include_sb_all_gpt_0802.txt",
+        #     )
+        # )
+
+        self.doc_vectors = np.array(pickle.load(open("./data/category_to_jo_result_embedding_0824.pkl", "rb")))
+
 
         if os.path.exists(self.cache_file):
             df = pd.read_csv(self.cache_file)
@@ -78,11 +82,11 @@ class LegalAdvisor:
         return [str(i) for i in self.data_cache[0].index]
 
     def generate_advice(self):
-        (jg_sb_dict, ref_sb, jg_category, sb_law) = DataLoader.load_data()
+        (jg_sb_dict, ref_sb, rewritten_jg, sb_law) = DataLoader.load_data()
 
         filtered_jo_text_list = filter_jo_text(self.jo_text_list)
 
-        corpus = list(jg_category.keys())
+        corpus = rewritten_jg['generated 조항'].to_list()
 
         search_index_list = getting_bm25_with_cosine_sim(
             corpus, filtered_jo_text_list, self.paragraph_vectors, self.doc_vectors
@@ -107,7 +111,7 @@ class LegalAdvisor:
         for idx, (jo_text, category_list) in enumerate(
             zip(self.jo_text_list, searched_results)
         ):
-            category_text = generate_category_text(jg_category, category_list)
+            category_text = generate_category_text(rewritten_jg, category_list)
             category_result = self.law_llm.generate_category_label(jo_text, category_text)
 
             result_category_list.append(category_result)
@@ -164,9 +168,9 @@ class LegalAdvisor:
 
         abs_jo = ""
 
-        for idx, categories in enumerate(abs_cate_list):
-            for cate in categories.split(","):
-                if cate in result_category_list:
+        for idx, categories in enumerate(result_category_list):
+            for cate in categories.split("#"):
+                if cate in abs_cate_list:
                     abs_jo += "#" + self.jo_text_list[idx] + "\n"
 
         abs_result = self.law_llm.generate_absolute_advice(abs_jo)

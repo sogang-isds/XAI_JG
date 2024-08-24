@@ -1,4 +1,5 @@
 import os
+import pandas as pd
 
 from common import APP_ROOT
 from utils.utils import load_json
@@ -21,11 +22,7 @@ class DataLoader:
         """
         jg_sb_dict = load_json(os.path.join(APP_ROOT, "data/기재사항_final.json"))
         ref_sb = load_json(os.path.join(APP_ROOT, "data/sangbub_jo_prompt.json"))
-        jg_category = load_json(
-            os.path.join(
-                APP_ROOT, "data/category_rewriting_include_sb_rel_gpt_0802.json"
-            )
-        )
+        jg_category = pd.read_csv(os.path.join(APP_ROOT, "data/category_to_jo_result_0824.csv"))
         sb_law = load_json(os.path.join(APP_ROOT, "data/law_articles.json"))
 
         return (jg_sb_dict, ref_sb, jg_category, sb_law)

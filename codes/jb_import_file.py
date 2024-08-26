@@ -169,8 +169,8 @@ def getting_bm25_with_cosine_sim(corpus, query_list, paragraph_vectors, doc_vect
         for scores in doc_scores
     ]
 
-    bm25_weight = 0.2
-    embedding_weight = 0.8
+    bm25_weight = 0.5
+    embedding_weight = 0.5
 
     idx_list = []
 
@@ -181,7 +181,8 @@ def getting_bm25_with_cosine_sim(corpus, query_list, paragraph_vectors, doc_vect
         bm25_score = normalized_doc_scores[idx]
         combined_score = bm25_weight * bm25_score + embedding_weight * cosine_sim
         sorted_indices = np.argsort(combined_score)[::-1]
-        idx_list.append(sorted_indices[:5])
+        # idx_list.append(sorted_indices[:5])
+        idx_list.append(sorted_indices)
 
     return idx_list
 

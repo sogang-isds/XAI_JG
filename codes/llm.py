@@ -57,18 +57,22 @@ def generate_paragraph_vectors(text_list: list, vector_file: str):
 
 
 def generate_category_text(rewritten_jg, category_list):
+    cate_list = []
     category_text = ""
     for category in category_list:
-        category_text += f"* {rewritten_jg[rewritten_jg['generated 조항'] == category]['Details'].item()}\n"
+        category_text += f"* {category}\n"
+        cate_list.append(category)
     category_text += "* 관련 조항 없음"
-    return category_text
+    
+    return category_text, cate_list
 
 
 GENERATE_LABEL_PROMPT = """
 #OBJECT#
 As a lawyer, you are required to determine which #CATEGORY# a given Article of Incorporation (AOI) falls under. The AOI may fall under one or more categories, or it may not fall under any category. However, the AOI can belong to a maximum of two categories. When deciding which category the AOI falls under, focus on the title.
 
-If the AOI does not fall under any category, respond with '관련 조항 없음'. If the AOI falls under multiple categories, mention all applicable categories. When listing multiple categories, use '#' as the separator. Ensure that you use the exact names of the categories when responding. Follow the #RESPONSE FORMAT# for your answers.
+First of all, you have to check the relavance between given AOI's title and selected categories. If any of the given categories does not reflect the AOI's title, respond with '관련 조항 없음'.
+If the AOI falls under multiple categories, mention all applicable categories. When listing multiple categories, use '#' as the separator. Ensure that you use the exact names of the categories when responding. Follow the #RESPONSE FORMAT# for your answers.
 
 The response should be in Korean, where given categories are all in Korean.
 

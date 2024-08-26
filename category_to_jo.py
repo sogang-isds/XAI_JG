@@ -16,7 +16,7 @@ input = """
 input_2 = """
 * Example Articles : {articles}
 * Category : {cate}
-* Subcategory : {sub}
+* Detail : {sub}
 * Related Commercial law : {law}
 """
 sys = """#CONTEXT#
@@ -140,9 +140,7 @@ def main(input_기재사항_path, version):
 
                     each_sb_num = sb_nums.split(",")
                     for sb_tmp in each_sb_num:
-                        sb_mapped = (
-                            "#" + sb[int(mapper[sb_tmp.strip()])] + "\n\n#######\n\n"
-                        )
+                        sb_mapped = sb[int(mapper[sb_tmp.strip()])] + "\n"
 
                         jg = """【주주총회 소집 및 결의】\n1. 주주총회의 소집은 이사회가 결정하며, 정기총회는 매년 1회 일정한 시기에 소집하여야 한다.\n2. 주주총회를 소집할 때에는 주주총회일의 2주 전에 각 주주에게 서면으로 통지를 발송하거나 각 주주의 동의를 받아 전자문서로 통지를 발송하여야 한다.\n3. 자본금 총액이 10억원 미만인 회사는 주주총회일의 10일 전에 각 주주에게 서면으로 통지를 발송하거나 각 주주의 동의를 받아 전자문서로 통지를 발송할 수 있다.\n4. 자본금 총액이 10억원 미만인 회사는 주주 전원의 동의가 있을 경우 소집절차 없이 주주총회를 개최할 수 있으며, 서면에 의한 결의로써 주주총회의 결의를 갈음할 수 있다.\n5. 주주총회는 본 법 또는 정관에 정하는 사항에 한하여 결의할 수 있다.
 * Category : 주주총회에 관한 사항
@@ -165,9 +163,7 @@ def main(input_기재사항_path, version):
             for key2, sb_nums in data[top_cate].items():
                 each_sb_num = sb_nums.split(",")
                 for sb_tmp in each_sb_num:
-                    sb_mapped = (
-                        "#" + sb[int(mapper[sb_tmp.strip()])] + "\n\n#######\n\n"
-                    )
+                    sb_mapped = sb[int(mapper[sb_tmp.strip()])] + "\n"
 
                     jg = """【주주총회 소집 및 결의】\n1. 주주총회의 소집은 이사회가 결정하며, 정기총회는 매년 1회 일정한 시기에 소집하여야 한다.\n2. 주주총회를 소집할 때에는 주주총회일의 2주 전에 각 주주에게 서면으로 통지를 발송하거나 각 주주의 동의를 받아 전자문서로 통지를 발송하여야 한다.\n3. 자본금 총액이 10억원 미만인 회사는 주주총회일의 10일 전에 각 주주에게 서면으로 통지를 발송하거나 각 주주의 동의를 받아 전자문서로 통지를 발송할 수 있다.\n4. 자본금 총액이 10억원 미만인 회사는 주주 전원의 동의가 있을 경우 소집절차 없이 주주총회를 개최할 수 있으며, 서면에 의한 결의로써 주주총회의 결의를 갈음할 수 있다.\n5. 주주총회는 본 법 또는 정관에 정하는 사항에 한하여 결의할 수 있다.
 * Category : 주주총회에 관한 사항
@@ -199,4 +195,4 @@ def main(input_기재사항_path, version):
 
 
 if __name__ == "__main__":
-    main("/home/hsy960925/jg_system_0813/data/기재사항_final.json", "0824")
+    main("/home/hsy960925/jg_system_0813/data/기재사항_final.json", "0826")

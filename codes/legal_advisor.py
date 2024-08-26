@@ -30,6 +30,7 @@ class LegalAdvisor:
         self.cache_file = os.path.join(self.cache_dir, f"cache_result.csv")
         self.vector_file = os.path.join(self.cache_dir, "paragraph_embedding.pkl")
         self.abs_file = os.path.join(self.cache_dir, "abs_result.json")
+        self.cache_category = os.path.join(self.cache_dir, f"retrieved_categories.csv")
 
         self.input_jg = load_json(input_file)
         self.jo_text_list = list(self.input_jg.values())
@@ -39,7 +40,7 @@ class LegalAdvisor:
         )
 
         # 조 이름의 앞부분이 번호 제거된 텍스트 리스트
-        self.filtered_jo_text_list = filter_jo_text(self.jo_text_list)
+        # self.filtered_jo_text_list = filter_jo_text(self.jo_text_list)
 
         # self.doc_vectors = open_vector(
         #     os.path.join(
@@ -48,7 +49,7 @@ class LegalAdvisor:
         #     )
         # )
 
-        self.doc_vectors = np.array(pickle.load(open("./data/category_to_jo_result_embedding_0824.pkl", "rb")))
+        self.doc_vectors = np.array(pickle.load(open("./data/category_to_jo_result_embedding_0826.pkl", "rb")))
 
 
         if os.path.exists(self.cache_file):
@@ -92,12 +93,18 @@ class LegalAdvisor:
             corpus, filtered_jo_text_list, self.paragraph_vectors, self.doc_vectors
         )
         searched_results = []
-        for top_list in search_index_list:  # top_list: 5개의 상위 인덱스
+        for top_list in search_index_list:  # top_list: 5개의 상위 인덱스 -> 전체 인덱스, 유사도 순
             searched_corpus_list = []
+            searched_cate_list = []
             for idx in list(top_list):
-                searched_corpus_list.append(corpus[idx])
+                # searched_corpus_list.append(corpus[idx])
+                searched_category = rewritten_jg[rewritten_jg['generated 조항'] == corpus[idx]]['Details'].item()
+                if searched_category not in searched_cate_list:
+                    searched_cate_list.append(searched_category)
+                if len(searched_cate_list) == 5:
+                    break
 
-            searched_results.append(searched_corpus_list)
+            searched_results.append(searched_cate_list)
 
         result_category_list = []
         sb_list = []
@@ -108,10 +115,18 @@ class LegalAdvisor:
         result_advice4 = []
         result_advice5 = []
 
+        cate_result = {"top1":[], "top2":[], "top3":[], "top4":[], "top5":[]}
+
         for idx, (jo_text, category_list) in enumerate(
             zip(self.jo_text_list, searched_results)
         ):
-            category_text = generate_category_text(rewritten_jg, category_list)
+            category_text, cate_list = generate_category_text(rewritten_jg, category_list)
+
+            for i, cate in enumerate(cate_list):
+                j = i + 1
+                k = f"top{j}"
+                cate_result[k].append(cate)
+
             category_result = self.law_llm.generate_category_label(jo_text, category_text)
 
             result_category_list.append(category_result)
@@ -139,7 +154,10 @@ class LegalAdvisor:
             result_advice3.append(rel_result["관련상법 존재 유무"])
             result_advice4.append(rel_result["타 정관 조항"])
             result_advice5.append(rel_result["총평"])
-
+        
+        df_tmp = pd.DataFrame(cate_result)
+        df_tmp['정관'] = self.jo_text_list
+        df_tmp.to_csv(self.cache_category)
         df = pd.DataFrame()
         df["입력 정관"] = self.jo_text_list
         df["카테고리"] = result_category_list
@@ -150,9 +168,6 @@ class LegalAdvisor:
         df["관련상법 존재 유무"] = result_advice3
         df["타 정관 조항"] = result_advice4
         df["총평"] = result_advice5
-
-        result_path = os.path.join(self.cache_dir, "final_result.csv")
-        df.to_csv(result_path)
 
         ### 절대적 기재사항 조언 파트 ###
         abs_cate_list = [

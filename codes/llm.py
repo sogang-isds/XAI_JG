@@ -6,9 +6,10 @@ from langchain.output_parsers import ResponseSchema, StructuredOutputParser
 from langchain_core.prompts import ChatPromptTemplate
 import numpy as np
 from openai import OpenAI
+import openai
 
 from logger import logger
-
+key = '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'
 
 def get_embedding(text):
     client = OpenAI()
@@ -20,7 +21,7 @@ def get_embedding(text):
 
 
 def get_embeddings(text_list: list):
-    client = OpenAI()
+    client = openai.OpenAI(api_key = key)
     response = client.embeddings.create(
         input=text_list,
         model="text-embedding-3-large",  # 또는 다른 임베딩 모델을 선택할 수 있습니다.
@@ -91,12 +92,16 @@ GENERATE_REL_ADVICE_PROMPT = """
 {sb}
 {sb_tmp}
 
+#타 법령#
+{ext}
+
 ######
-다음은 #사용자 정관 조항#과 그 분류, 분류에 따른 #관련 상법#이다. 너는 한국 법률 전문가로서 주어진 정관이 적절하게 작성되었는지 여부를 #관련 상법#과 비교하여 검토하여야 한다.
-#관련 상법#이 있는지 없는지 확인하라. #관련 상법#이 "관련 조항 없음" 으로 나타난 경우, "정관과 상법의 비교" 란에 "검색된 상법 없음" 으로 적어라. 그렇지 않다면 #사용자 정관 조항#에서 언급하는 것이 해당되는 모든 #관련 상법#의 조항과 비교하여 적법성을 면밀히 판단하라. 법령이 규정한 내용을 확대 해석한 정관 조항은 법령 위반 소지사항이 우려되므로 수정을 제안하라. 적법하다고 판단하였더라도, 법에서 규정한 숫자나 값을 위배하지는 않았는지 #관련 상법#의 다른 부분을 확인하고 다시 한 번 검토하여 확실한 것만 "적법성"에 상세히 이유를 적어라. (예를 들어, "~의 2분의 1 범위 내에서" 라는 말은 "~의 4분의 1 범위 내에서" 라는 범위를 초과하는 것으로, 법령 위반 소지가 우려된다.) #사용자 정관 조항#이 여러 항으로 구분되어 있다 하더라도, 전체를 고려하며 한번에 모든 조언을 생성하라.
-"정관과 상법의 비교"에는 #관련 상법#의 어떤 부분이 #사용자 정관 조항#의 적법성을 판단하는데 사용되었는지만 간략하게 적고, "관련상법 존재 유무"는 "True"로 답하라. 만약 실질적으로 #관련 상법#의 내용이 #사용자 정관 조항#의 적법성을 판단하는데 관련이 없는 경우, 그 이유를 "정관과 상법의 비교"에 적고, "관련상법 존재 유무"는 "False"로 답하라.
+다음은 #사용자 정관 조항#과 그 분류, 분류에 따른 #관련 법령#이다. 너는 한국 법률 전문가로서 주어진 정관이 적절하게 작성되었는지 여부를 #관련 법령#과 비교하여 검토하여야 한다.
+#관련 법령#이 있는지 없는지 확인하라. #관련 법령#은 #관련 상법#을 먼저 보고, 없다면 #타 법령#을 확인하라.
+#관련 법령#이 모두 "관련 조항 없음" 으로 나타난 경우, "정관과 법령의 비교" 란에 "검색된 법령 없음" 으로 적어라. 그렇지 않다면 #사용자 정관 조항#에서 언급하는 것에 해당되는 모든 #관련 법령# 조항과 비교하여 적법성을 면밀히 판단하라. 법령이 규정한 내용을 확대 해석한 정관 조항은 법령 위반 소지사항이 우려되므로 수정을 제안하라. 적법하다고 판단하였더라도, 법에서 규정한 숫자나 값을 위배하지는 않았는지 #관련 법령#의 다른 부분을 확인하고 다시 한 번 검토하여 확실한 것만 "적법성"에 상세히 이유를 적어라. #사용자 정관 조항#이 여러 항으로 구분되어 있다 하더라도, 전체를 고려하며 한번에 모든 조언을 생성하라.
+"정관과 법령의 비교"에는 #관련 법령#의 어떤 부분이 #사용자 정관 조항#의 적법성을 판단하는데 사용되었는지만 간략하게 적고, "관련법령 존재 유무"는 "True"로 답하라. 만약 실질적으로 #관련 법령#의 내용이 #사용자 정관 조항#의 적법성을 판단하는데 관련이 없는 경우, 그 이유를 "정관과 상법의 비교"에 적고, "관련상법 존재 유무"는 "False"로 답하라.
 만약 #사용자 정관 조항#에서 언급하고 있는 다른 정관 조항이 있다면 "타 정관 조항"에 해당 조항 번호(예: 제25조,제11조의2)를 '조' 단위까지만 기입하라. 언급하는 정관 조항의 갯수가 여러 개일 경우, #로 구분하여 답하라. 없다면 "타 정관 조항"에 "없음"이라고 답하라.
-연관된 상법이 없으면 없기 때문에 평가할 수 없다고 총평을 작성하고, 수정사항이 있다면 수정사항에 집중하여 총평을 작성하라.
+연관된 법령이 없으면 없기 때문에 평가할 수 없다고 총평을 작성하고, 수정사항이 있다면 수정사항에 집중하여 총평을 작성하라.
 위의 요구사항을 모두 만족하는 JSON 형식으로 #RESPONSE FORMAT#에 맞게 답하라.
 
 {format_instructions}
@@ -167,7 +172,7 @@ class LawAdvisorLLM:
 
         return result["answer"]
 
-    def generate_relative_advice(self, jg, sb, sb_tmp):
+    def generate_relative_advice(self, jg, sb, sb_tmp, ext):
         """
         상대적 기재사항에 대한 LLM 조언 생성
         """
@@ -180,11 +185,11 @@ class LawAdvisorLLM:
                 name="적법성", description="The answer to the user's question.,"
             ),
             ResponseSchema(
-                name="정관과 상법의 비교",
+                name="정관과 법령의 비교",
                 description="The answer to the user's question.,",
             ),
             ResponseSchema(
-                name="관련상법 존재 유무",
+                name="관련법령 존재 유무",
                 description="The answer to the user's question.,",
             ),
             ResponseSchema(
@@ -211,7 +216,7 @@ class LawAdvisorLLM:
             }
         )
 
-        result = chain.invoke({"jg": jg, "sb": sb, "sb_tmp": sb_tmp})
+        result = chain.invoke({"jg": jg, "sb": sb, "sb_tmp": sb_tmp, "ext":ext})
         logger.debug(f"{current_class_name}.{current_method_name} - result: {result}")
 
         return result

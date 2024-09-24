@@ -5,7 +5,7 @@ import numpy as np
 import re
 from codes.llm import generate_paragraph_vectors
 
-
+openai.api_key = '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'
 input = """
 * Example Articles : {articles}
 * Category : {cate}
@@ -199,4 +199,4 @@ def main(input_기재사항_path, version):
 
 
 if __name__ == "__main__":
-    main("/home/hsy960925/jg_system_0813/data/기재사항_final.json", "0824")
+    main("/home/lightwsrld/legal/data/기재사항_final.json", "0830")

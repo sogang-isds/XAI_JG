@@ -4,6 +4,7 @@ import pandas as pd
 
 from codes.llm import LawAdvisorLLM, generate_category_text, generate_paragraph_vectors
 from utils.utils import load_json, save_to_json
+from codes.graph import LangGraph
 from .jb_import_file import *
 from .jb_use_files import *
 import pickle
@@ -41,14 +42,7 @@ class LegalAdvisor:
         # 조 이름의 앞부분이 번호 제거된 텍스트 리스트
         self.filtered_jo_text_list = filter_jo_text(self.jo_text_list)
 
-        # self.doc_vectors = open_vector(
-        #     os.path.join(
-        #         APP_ROOT,
-        #         "data/embedding_category_rewriting_include_sb_all_gpt_0802.txt",
-        #     )
-        # )
-
-        self.doc_vectors = np.array(pickle.load(open("./data/category_to_jo_result_embedding_0824.pkl", "rb")))
+        self.doc_vectors = np.array(pickle.load(open("./data/category_to_jo_result_embedding_0830.pkl", "rb")))
 
 
         if os.path.exists(self.cache_file):
@@ -57,8 +51,8 @@ class LegalAdvisor:
                 df["입력 정관"],
                 df["관련 상법"],
                 df["적법성"],
-                df["정관과 상법의 비교"],
-                df["관련상법 존재 유무"],
+                df["정관과 법령의 비교"],
+                df["관련법령 존재 유무"],
                 df["타 정관 조항"],
                 df["총평"],
             )
@@ -70,8 +64,8 @@ class LegalAdvisor:
                 df["입력 정관"],
                 df["관련 상법"],
                 df["적법성"],
-                df["정관과 상법의 비교"],
-                df["관련상법 존재 유무"],
+                df["정관과 법령의 비교"],
+                df["관련법령 존재 유무"],
                 df["타 정관 조항"],
                 df["총평"],
             )
@@ -102,12 +96,16 @@ class LegalAdvisor:
         result_category_list = []
         sb_list = []
         sb_content_list = []
+        extra = []
         result_advice1 = []
         result_advice2 = []
         result_advice3 = []
         result_advice4 = []
         result_advice5 = []
-
+        
+        # '관련 조항 없음'인 값들만 저장 
+        no_related = []
+        
         for idx, (jo_text, category_list) in enumerate(
             zip(self.jo_text_list, searched_results)
         ):
@@ -131,12 +129,39 @@ class LegalAdvisor:
                 map_law_to_sb_dict(extract_clause_number(sb)), sb_law
             )
             sb_content_list.append(sb_content)
+            
+            ext = ""
+            ## 상법, 상법시행령이 '관련 조항 없음'인 경우만 추출
+            if sb == '관련 조항 없음' or sb_content =='관련 조항 없음':
+                no_related = [{
+                    "입력 정관": jo_text,
+                    "관련 법령": sb,
+                    "관련 시행령": sb_content
+                }]
+                print("no_related 리스트:", no_related)
 
-            rel_result = self.law_llm.generate_relative_advice(jo_text, sb, sb_content)
+                lang_no = pd.DataFrame(no_related)
+                lang_no['조항 이름'] = lang_no['입력 정관'].apply(lambda x: re.search(r'[\(\[](.*?)[\)\]]', x).group(1) if re.search(r'[\(\[](.*?)[\)\]]', x) else "")
+                lang_df = LangGraph(lang_no)
+                result = lang_df.process_no_related()
+                print("lang_no 데이터프레임:", result) 
+                
+                jo_text = result['입력 정관']
+                sb = result['관련 상법']
+                sb_content = result['관련 상법시행령']
+                ext = result['타 법령']
+                print("ext 값:", ext)
+                extra.append(ext)
+            
+            else:
+                ext = '\n'
+                extra.append(ext)
+
+            rel_result = self.law_llm.generate_relative_advice(jo_text, sb, sb_content, ext)
 
             result_advice1.append(rel_result["적법성"])
-            result_advice2.append(rel_result["정관과 상법의 비교"])
-            result_advice3.append(rel_result["관련상법 존재 유무"])
+            result_advice2.append(rel_result["정관과 법령의 비교"])
+            result_advice3.append(rel_result["관련법령 존재 유무"])
             result_advice4.append(rel_result["타 정관 조항"])
             result_advice5.append(rel_result["총평"])
 
@@ -145,9 +170,10 @@ class LegalAdvisor:
         df["카테고리"] = result_category_list
         df["관련 상법"] = sb_list
         df["관련 상법시행령"] = sb_content_list
+        df["타 법령"] = extra
         df["적법성"] = result_advice1
-        df["정관과 상법의 비교"] = result_advice2
-        df["관련상법 존재 유무"] = result_advice3
+        df["정관과 법령의 비교"] = result_advice2
+        df["관련법령 존재 유무"] = result_advice3
         df["타 정관 조항"] = result_advice4
         df["총평"] = result_advice5
 

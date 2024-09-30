@@ -5,7 +5,7 @@ import numpy as np
 import re
 from codes.llm import generate_paragraph_vectors
 
-openai.api_key = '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'
+openai.api_key = ''
 input = """
 * Example Articles : {articles}
 * Category : {cate}

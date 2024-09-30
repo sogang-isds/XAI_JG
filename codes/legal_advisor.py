@@ -19,6 +19,7 @@ def filter_jo_text(jo_text_list):
     return filtered_jo_list
 
 
+
 class LegalAdvisor:
     def __init__(self, input_file, cache_dir="tmp", gpt_model="gpt-4o"):
         self.law_llm = LawAdvisorLLM(model_name=gpt_model)
@@ -39,8 +40,22 @@ class LegalAdvisor:
             self.jo_text_list, self.vector_file
         )
 
+        self.rewritting_results = []
+        self.junyong_bool = []
+        for jo in self.jo_text_list:
+            if "준용" in jo:
+                self.rewritting_results.append(self.rewritting_junyong(jo))
+                self.junyong_bool.append(True)
+            else:
+                self.rewritting_results.append(jo)
+                self.junyong_bool.append(False)
+            
+
         # 조 이름의 앞부분이 번호 제거된 텍스트 리스트
-        self.filtered_jo_text_list = filter_jo_text(self.jo_text_list)
+        self.filtered_jo_text_list = filter_jo_text(self.rewritting_results)
+        
+
+        
 
         self.doc_vectors = np.array(pickle.load(open("./data/category_to_jo_result_embedding_0830.pkl", "rb")))
 
@@ -74,16 +89,34 @@ class LegalAdvisor:
 
     def get_jo_indices(self):
         return [str(i) for i in self.data_cache[0].index]
+    
+    def rewritting_junyong(self, jo):
 
+        pattern = r"제\d{1,2}조(?=의 규정)"
+        match = re.search(pattern, jo)
+        if match:
+            junyong_jo_number = match.group()
+        else:
+            junyong_jo_number = "없음"
+
+        junyong_target = ""
+
+        for original_jg in self.jo_text_list:
+            if original_jg.startswith(junyong_jo_number):
+                junyong_target += original_jg + "\n\n"
+
+        rewritting_result = self.law_llm.rewrite_junyong(jo, junyong_target)
+        rewritting_result = rewritting_result["재작성 조항"]
+
+        return rewritting_result
+        
     def generate_advice(self):
         (jg_sb_dict, ref_sb, rewritten_jg, sb_law) = DataLoader.load_data()
-
-        filtered_jo_text_list = filter_jo_text(self.jo_text_list)
 
         corpus = rewritten_jg['generated 조항'].to_list()
 
         search_index_list = getting_bm25_with_cosine_sim(
-            corpus, filtered_jo_text_list, self.paragraph_vectors, self.doc_vectors
+            corpus, self.filtered_jo_text_list, self.paragraph_vectors, self.doc_vectors
         )
         searched_results = []
         for top_list in search_index_list:  # top_list: 5개의 상위 인덱스
@@ -102,12 +135,13 @@ class LegalAdvisor:
         result_advice3 = []
         result_advice4 = []
         result_advice5 = []
+        result_advice6 = []
         
         # '관련 조항 없음'인 값들만 저장 
         no_related = []
         
         for idx, (jo_text, category_list) in enumerate(
-            zip(self.jo_text_list, searched_results)
+            zip(self.filtered_jo_text_list, searched_results)
         ):
             category_text = generate_category_text(rewritten_jg, category_list)
             category_result = self.law_llm.generate_category_label(jo_text, category_text)
@@ -164,9 +198,12 @@ class LegalAdvisor:
             result_advice3.append(rel_result["관련법령 존재 유무"])
             result_advice4.append(rel_result["타 정관 조항"])
             result_advice5.append(rel_result["총평"])
+            result_advice6.append(rel_result['적법 여부'])
 
         df = pd.DataFrame()
         df["입력 정관"] = self.jo_text_list
+        df['준용 재작성 결과'] = self.rewritting_results
+        df['준용 여부'] = self.junyong_bool
         df["카테고리"] = result_category_list
         df["관련 상법"] = sb_list
         df["관련 상법시행령"] = sb_content_list
@@ -176,6 +213,7 @@ class LegalAdvisor:
         df["관련법령 존재 유무"] = result_advice3
         df["타 정관 조항"] = result_advice4
         df["총평"] = result_advice5
+        df['적법 여부'] = result_advice6
 
         result_path = os.path.join(self.cache_dir, "final_result.csv")
         df.to_csv(result_path)

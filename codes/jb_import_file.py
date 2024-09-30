@@ -213,24 +213,31 @@ def get_sb_numbers(category, jg_dict):
     기재사항에 정의된 카테고리-상법조항 결과에서 상법조항을 반환하는 함수 
     """
     categories = category.split("#")
+
+    values = []
     
     for cat in categories:
         for key, value in jg_dict["절대적 기재사항"].items():
             if cat in key:
-                return value
+                values += value.split(",")
         for key, value in jg_dict["상대적 기재사항"].items():
             if cat in value:
-                return value[cat]
+                values += value[cat].split(",")
         for key, value in jg_dict["임의적 기재사항"].items():
             if cat in key:
-                return value
-    return "관련 조항 없음"
+                values += value.split(",")
+
+    values = ",".join(list(set(values)))
+    if len(values) == 0:
+        return "관련 조항 없음"
+    else:
+        return values
 
 
 def replace_jg_value(jg_value, ref_dict):
     keys = jg_value.split(",")
     replaced_values = [ref_dict.get(key.strip(), key) for key in keys]
-    return ", ".join(replaced_values)
+    return "\n\n".join(replaced_values)
 
 
 ## 상법 조항을 참조하는 상법 시행령을 반환하는 함수

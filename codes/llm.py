@@ -102,6 +102,7 @@ GENERATE_REL_ADVICE_PROMPT = """
 "정관과 법령의 비교"에는 #관련 법령#의 어떤 부분이 #사용자 정관 조항#의 적법성을 판단하는데 사용되었는지만 간략하게 적고, "관련법령 존재 유무"는 "True"로 답하라. 만약 실질적으로 #관련 법령#의 내용이 #사용자 정관 조항#의 적법성을 판단하는데 관련이 없는 경우, 그 이유를 "정관과 상법의 비교"에 적고, "관련상법 존재 유무"는 "False"로 답하라.
 만약 #사용자 정관 조항#에서 언급하고 있는 다른 정관 조항이 있다면 "타 정관 조항"에 해당 조항 번호(예: 제25조,제11조의2)를 '조' 단위까지만 기입하라. 언급하는 정관 조항의 갯수가 여러 개일 경우, #로 구분하여 답하라. 없다면 "타 정관 조항"에 "없음"이라고 답하라.
 연관된 법령이 없으면 없기 때문에 평가할 수 없다고 총평을 작성하고, 수정사항이 있다면 수정사항에 집중하여 총평을 작성하라.
+최종적으로 총평을 확인하고 "적법 여부"에 주어진 정관이 적법할 경우 "적법", 적법하지 않을 경우 "부적법", 법에 저촉되진 않으나 변호사의 확인이 필요하다고 판단할 경우 "확인 필요"라고 답학라.
 위의 요구사항을 모두 만족하는 JSON 형식으로 #RESPONSE FORMAT#에 맞게 답하라.
 
 {format_instructions}
@@ -127,6 +128,22 @@ GENERATE_ABS_ADVICE_PROMPT = """
 위 상법 제289조의 1항에 해당하는 내용들이 모두 기재 되어있는지 여부 및 각 항목에 해당하는 [item]을 요약하여 출력하시오. 이 때, 발기인의 주민등록번호는 작성하지 않아도 됩니다.
 최종 적법여부에서는 어느 항목이 존재하지 않는지 확인하고 상법 제289조에 따라 추가해야할 조항이 있다면 해당 조항의 예시를 안내하시오.
 
+{format_instructions}
+"""
+
+REWRITE_JUNYONG_PROMPT = """
+#instruction#
+"준용규정"이란 특정 조문을 그와 성질이 유사한 규율 대상에 대해 그 성질에 따라 다소 수정하여 적용하는 것을 의미한다.
+#수정 대상 조항#을 "준용한다"라는 말을 사용하지 않고 #준용 대상 조항#을 참고하여 명확히 서술하라.
+이는 수정 대상 조항을 다시 작성하는 것으로, 수정 대상 조항의 번호, 제목, 형식은 유지하라.
+
+#수정 대상 조항#
+{jg_original}
+
+#준용 대상 조항#
+{jg_junyong}
+
+#####
 {format_instructions}
 """
 
@@ -197,6 +214,9 @@ class LawAdvisorLLM:
             ),
             ResponseSchema(
                 name="총평", description="The answer to the user's question.,"
+            ),
+            ResponseSchema(
+                name="적법 여부", description="The answer to the user's question.,"
             ),
         ]
         output_parser = StructuredOutputParser.from_response_schemas(response_schemas)
@@ -281,6 +301,44 @@ class LawAdvisorLLM:
         )
 
         result = chain.invoke({"jg": jg})
+        logger.debug(f"{current_class_name}.{current_method_name} - result: {result}")
+
+        return result
+
+    def rewrite_junyong(self, jg_original, jg_junyong):
+        current_class_name = self.__class__.__name__
+        current_method_name = inspect.currentframe().f_code.co_name
+
+        response_schemas = [
+            ResponseSchema(
+                name="재작성 조항", description="The answer to the user's question."
+            )
+        ]
+
+        output_parser = StructuredOutputParser.from_response_schemas(response_schemas)
+        format_instructions = output_parser.get_format_instructions()
+
+
+        prompt = ChatPromptTemplate.from_template(
+            REWRITE_JUNYONG_PROMPT,
+            partial_variables={"format_instructions": format_instructions},
+        )
+
+        # chain 생성 (LLM 사용)
+        chain = prompt | self.llm | output_parser
+
+        # 태그 및 이름 설정
+        chain = chain.with_config(
+            {
+                "run_name": current_method_name,
+                "tags": [self.llm.model_name],
+            }
+        )
+
+        # LLM 응답 호출
+        result = chain.invoke({"jg_original": jg_original, "jg_junyong": jg_junyong})
+
+        # 응답 결과 로깅
         logger.debug(f"{current_class_name}.{current_method_name} - result: {result}")
 
         return result

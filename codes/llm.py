@@ -9,7 +9,6 @@ from openai import OpenAI
 
 from logger import logger
 
-
 def get_embedding(text):
     client = OpenAI()
     response = client.embeddings.create(
@@ -57,22 +56,18 @@ def generate_paragraph_vectors(text_list: list, vector_file: str):
 
 
 def generate_category_text(rewritten_jg, category_list):
-    cate_list = []
     category_text = ""
     for category in category_list:
-        category_text += f"* {category}\n"
-        cate_list.append(category)
+        category_text += f"* {rewritten_jg[rewritten_jg['generated 조항'] == category]['Details'].item()}\n"
     category_text += "* 관련 조항 없음"
-    
-    return category_text, cate_list
+    return category_text
 
 
 GENERATE_LABEL_PROMPT = """
 #OBJECT#
 As a lawyer, you are required to determine which #CATEGORY# a given Article of Incorporation (AOI) falls under. The AOI may fall under one or more categories, or it may not fall under any category. However, the AOI can belong to a maximum of two categories. When deciding which category the AOI falls under, focus on the title.
 
-First of all, you have to check the relavance between given AOI's title and selected categories. If any of the given categories does not reflect the AOI's title, respond with '관련 조항 없음'.
-If the AOI falls under multiple categories, mention all applicable categories. When listing multiple categories, use '#' as the separator. Ensure that you use the exact names of the categories when responding. Follow the #RESPONSE FORMAT# for your answers.
+If the AOI does not fall under any category, respond with '관련 조항 없음'. If the AOI falls under multiple categories, mention all applicable categories. When listing multiple categories, use '#' as the separator. Ensure that you use the exact names of the categories when responding. Follow the #RESPONSE FORMAT# for your answers.
 
 The response should be in Korean, where given categories are all in Korean.
 
@@ -93,14 +88,17 @@ GENERATE_REL_ADVICE_PROMPT = """
 
 #관련 상법#
 {sb}
+#관련 상법시행령#
 {sb_tmp}
 
 ######
-다음은 #사용자 정관 조항#과 그 분류, 분류에 따른 #관련 상법#이다. 너는 한국 법률 전문가로서 주어진 정관이 적절하게 작성되었는지 여부를 #관련 상법#과 비교하여 검토하여야 한다.
-#관련 상법#이 있는지 없는지 확인하라. #관련 상법#이 "관련 조항 없음" 으로 나타난 경우, "정관과 상법의 비교" 란에 "검색된 상법 없음" 으로 적어라. 그렇지 않다면 #사용자 정관 조항#에서 언급하는 것이 해당되는 모든 #관련 상법#의 조항과 비교하여 적법성을 면밀히 판단하라. 법령이 규정한 내용을 확대 해석한 정관 조항은 법령 위반 소지사항이 우려되므로 수정을 제안하라. 적법하다고 판단하였더라도, 법에서 규정한 숫자나 값을 위배하지는 않았는지 #관련 상법#의 다른 부분을 확인하고 다시 한 번 검토하여 확실한 것만 "적법성"에 상세히 이유를 적어라. (예를 들어, "~의 2분의 1 범위 내에서" 라는 말은 "~의 4분의 1 범위 내에서" 라는 범위를 초과하는 것으로, 법령 위반 소지가 우려된다.) #사용자 정관 조항#이 여러 항으로 구분되어 있다 하더라도, 전체를 고려하며 한번에 모든 조언을 생성하라.
-"정관과 상법의 비교"에는 #관련 상법#의 어떤 부분이 #사용자 정관 조항#의 적법성을 판단하는데 사용되었는지만 간략하게 적고, "관련상법 존재 유무"는 "True"로 답하라. 만약 실질적으로 #관련 상법#의 내용이 #사용자 정관 조항#의 적법성을 판단하는데 관련이 없는 경우, 그 이유를 "정관과 상법의 비교"에 적고, "관련상법 존재 유무"는 "False"로 답하라.
+다음은 #사용자 정관 조항#과 그 분류, 분류에 따른 #관련 법령#이다. 너는 한국 법률 전문가로서 주어진 정관이 적절하게 작성되었는지 여부를 #관련 법령#과 비교하여 검토하여야 한다.
+#관련 상법#이 있는지 없는지 확인하라. 
+#관련 상법#이 모두 "관련 조항 없음" 으로 나타난 경우, "정관과 법령의 비교" 란에 "검색된 법령 없음" 으로 적어라. 그렇지 않다면 #사용자 정관 조항#에서 언급하는 것에 해당되는 모든 #관련 상법# 조항과 비교하여 적법성을 면밀히 판단하라. 법령이 규정한 내용을 확대 해석한 정관 조항은 법령 위반 소지사항이 우려되므로 수정을 제안하라. 적법하다고 판단하였더라도, 법에서 규정한 숫자나 값을 위배하지는 않았는지 #관련 법령#의 다른 부분을 확인하고 다시 한 번 검토하여 확실한 것만 "적법성"에 상세히 이유를 적어라. #사용자 정관 조항#이 여러 항으로 구분되어 있다 하더라도, 전체를 고려하며 한번에 모든 조언을 생성하라.
+"정관과 법령의 비교"에는 #관련 상법#의 어떤 부분이 #사용자 정관 조항#의 적법성을 판단하는데 사용되었는지만 간략하게 적고, "관련법령 존재 유무"는 "True"로 답하라. 만약 실질적으로 #관련 상법#의 내용이 #사용자 정관 조항#의 적법성을 판단하는데 관련이 없는 경우, 그 이유를 "정관과 상법의 비교"에 적고, "관련상법 존재 유무"는 "False"로 답하라.
 만약 #사용자 정관 조항#에서 언급하고 있는 다른 정관 조항이 있다면 "타 정관 조항"에 해당 조항 번호(예: 제25조,제11조의2)를 '조' 단위까지만 기입하라. 언급하는 정관 조항의 갯수가 여러 개일 경우, #로 구분하여 답하라. 없다면 "타 정관 조항"에 "없음"이라고 답하라.
-연관된 상법이 없으면 없기 때문에 평가할 수 없다고 총평을 작성하고, 수정사항이 있다면 수정사항에 집중하여 총평을 작성하라.
+연관된 법령이 없으면 없기 때문에 평가할 수 없다고 총평을 작성하고, 수정사항이 있다면 수정사항에 집중하여 총평을 작성하라.
+최종적으로 총평을 확인하고 "적법 여부"에 주어진 정관이 적법할 경우 "적법", 적법하지 않을 경우 "부적법", 법에 저촉되진 않으나 변호사의 확인이 필요하다고 판단할 경우 "확인 필요"라고 답하라.
 위의 요구사항을 모두 만족하는 JSON 형식으로 #RESPONSE FORMAT#에 맞게 답하라.
 
 {format_instructions}
@@ -129,6 +127,72 @@ GENERATE_ABS_ADVICE_PROMPT = """
 {format_instructions}
 """
 
+REWRITE_JUNYONG_PROMPT = """
+#instruction#
+"준용규정"이란 특정 조문을 그와 성질이 유사한 규율 대상에 대해 그 성질에 따라 다소 수정하여 적용하는 것을 의미한다.
+#수정 대상 조항#을 "준용한다"라는 말을 사용하지 않고 #준용 대상 조항#을 참고하여 명확히 서술하라.
+이는 수정 대상 조항을 다시 작성하는 것으로, 수정 대상 조항의 번호, 제목, 형식은 유지하라.
+
+#수정 대상 조항#
+{jg_original}
+
+#준용 대상 조항#
+{jg_junyong}
+
+#####
+{format_instructions}
+"""
+### 변호사 조언 수정사항 제안 (카테고리 리스트 + 정관)
+
+GENERATE_REL_ADVICE_PROMPT_1 = """
+#사용자 정관 조항 및 변호사 조언#
+{jg}
+
+######
+
+다음은 각 카테고리 분류에 관련된 각 정관 조항과 그에 해당하는 변호사 조언이다. 각 정관 조항은 해당 조항 하나만을 참고하여 작성된 것이므로, 추가적인 수정이나 권고 사항이 있는 경우 다른 정관 조항을 참고하여야 한다.
+
+너는 법률 전문가로서, 각 카테고리별로 포함된 정관 조항과 변호사 조언을 분석하여야 하며, 분석 시에는 다음 사항에 집중해야 한다.
+첫째, 동일한 내용을 다루는 정관이 존재한다면 정관 조항 간에 모순되는 부분이 있는지 검토하여라. (금액의 일관성이 있어야 한다.)
+둘째, 변호사 조언에 수정 및 권고사항(추가적으로, ~하는 것이 필요하다. 등)이 있을 때, 해당 내용이 다른 정관 조항에 존재하는지 검토해라. 만일, 이러한 내용이 존재한다면 해당 수정 및 권고사항은 삭제하는 것이 적절하며 *반드시* 이유를 함꼐 작성해야 한다. 
+셋째, 다른 정관 조항을 참조하지 않아도 되는 경우, 기존 정관과 상법과의 재검토 또는 재작성은 하지 않아야 한다.
+수정사항이 없을 경우, 반드시 "수정사항이 없습니다."라는 문구를 포함시켜야 한다.
+
+만약 특정 변호사 조언에 수정이 필요하고 다른 정관 조항을 참고해야 한다면, *반드시* 아래와 **동일한 형식으로만** 출력하라. 임의로 형식의 이름을 수정해서는 절대 안 된다.
+- 변호사 조언에 수정이 필요한 정관 조항의 제목
+- 참고해야 하는 정관 조항의 제목
+- 수정 및 권고사항의 간략한 이유
+
+위의 요구사항을 모두 만족하는 JSON 형식으로 #RESPONSE FORMAT#에 맞게 답하라.
+
+{format_instructions}
+"""
+
+### 새로운 변호사 조언 생성 (기존 총평 + 수정사항)
+
+GENERATE_REV_ADVICE_PROMPT = """
+#수정이 필요한 정관 및 변호사 조언#
+{jg}
+#참고해야 되는 정관 및 변호사 조언#
+{jg_2}
+
+#수정사항#
+{revision}
+
+너는 법률 전문가로서, #수정사항#을 보고, 변호사 조언을 수정 후 재작성해야 한다.
+#수정사항#은 정관 조항 간의 모순이나 조항 간의 관계를 바탕으로 삭제 또는 수정이 요구되는 사항이 적혀있다. 
+
+#수정사항#에 **권고사항을 삭제** 또는 해당 내용이 **타 조항에 이미 존재** 한다고 할 경우 #변호사 조언#에서 해당 내용을 **완전히 삭제**해야 한다.
+#수정사항#에 *금액의 일관성을 위해 수정해야 한다고* 할 경우 "금액을 일치시켜야 합니다." 로 수정해야 한다. 
+수정사항에 대해 다시 언급해서는 절대 안 되며, 반드시 **삭제 혹은 수정 후의 내용만을** 바탕으로 간결하게 작성하라.
+변호사 조언을 논리적 일관성을 유지하면서 자연스럽게 수정해야한다. 
+현재 조항이 법적으로 적법하다면, "따라서 현재 정관은 적법합니다."라는 문구를 포함시켜라.
+최종적으로 수정된 변호사 조언을 확인하고 "최종 적법 여부"에 주어진 정관이 적법할 경우 "적법", 적법하지 않은 경우 "부적법", 법에 저촉되진 않으나 변호사의 확인이 필요하다고 판단할 경우 "확인 필요"라고 답하라.
+
+위의 요구사항을 모두 만족하는 JSON 형식으로 #RESPONSE FORMAT#에 맞게 친절하게 답하라.
+
+{format_instructions}
+"""
 
 class LawAdvisorLLM:
     def __init__(self, model_name):
@@ -184,11 +248,11 @@ class LawAdvisorLLM:
                 name="적법성", description="The answer to the user's question.,"
             ),
             ResponseSchema(
-                name="정관과 상법의 비교",
+                name="정관과 법령의 비교",
                 description="The answer to the user's question.,",
             ),
             ResponseSchema(
-                name="관련상법 존재 유무",
+                name="관련법령 존재 유무",
                 description="The answer to the user's question.,",
             ),
             ResponseSchema(
@@ -196,6 +260,9 @@ class LawAdvisorLLM:
             ),
             ResponseSchema(
                 name="총평", description="The answer to the user's question.,"
+            ),
+            ResponseSchema(
+                name="적법 여부", description="The answer to the user's question.,"
             ),
         ]
         output_parser = StructuredOutputParser.from_response_schemas(response_schemas)
@@ -281,5 +348,111 @@ class LawAdvisorLLM:
 
         result = chain.invoke({"jg": jg})
         logger.debug(f"{current_class_name}.{current_method_name} - result: {result}")
+
+        return result
+
+    def rewrite_junyong(self, jg_original, jg_junyong):
+        current_class_name = self.__class__.__name__
+        current_method_name = inspect.currentframe().f_code.co_name
+
+        response_schemas = [
+            ResponseSchema(
+                name="재작성 조항", description="The answer to the user's question."
+            )
+        ]
+
+        output_parser = StructuredOutputParser.from_response_schemas(response_schemas)
+        format_instructions = output_parser.get_format_instructions()
+
+
+        prompt = ChatPromptTemplate.from_template(
+            REWRITE_JUNYONG_PROMPT,
+            partial_variables={"format_instructions": format_instructions},
+        )
+
+        # chain 생성 (LLM 사용)
+        chain = prompt | self.llm | output_parser
+
+        # 태그 및 이름 설정
+        chain = chain.with_config(
+            {
+                "run_name": current_method_name,
+                "tags": [self.llm.model_name],
+            }
+        )
+
+        # LLM 응답 호출
+        result = chain.invoke({"jg_original": jg_original, "jg_junyong": jg_junyong})
+
+        # 응답 결과 로깅
+        logger.debug(f"{current_class_name}.{current_method_name} - result: {result}")
+
+        return result
+    
+    ### 변호사 수정 사항 제안 
+    def generate_relative_advice_1(self, jg, sb, sb_tmp):
+        """
+        변호사 수정 사항 제안 
+        """
+        # 로깅을 위한 정보
+        current_class_name = self.__class__.__name__
+        current_method_name = inspect.currentframe().f_code.co_name
+        response_schemas = [
+            ResponseSchema(
+                name="수정 필요 정관", description="반드시 정해진 출력 형식에 맞추어 답해야한다."
+            )
+        ]
+        output_parser = StructuredOutputParser.from_response_schemas(response_schemas)
+        format_instructions = output_parser.get_format_instructions()
+
+        prompt = ChatPromptTemplate.from_template(
+            GENERATE_REL_ADVICE_PROMPT_1,
+            partial_variables={"format_instructions": format_instructions},
+        )
+
+        chain = prompt | self.llm | output_parser
+
+        chain = chain.with_config(
+            {
+                "run_name": inspect.currentframe().f_code.co_name,
+                "tags": [self.llm.model_name],
+            }
+        )
+
+        result = chain.invoke({"jg": jg, "sb": sb, "sb_tmp": sb_tmp})
+        logger.debug(f"{current_class_name}.{current_method_name} - result: {result}")
+
+        return result
+    
+    def generate_final_advice(self, jg, jg_2, revision):
+        # 로깅을 위한 정보
+        current_class_name = self.__class__.__name__
+        current_method_name = inspect.currentframe().f_code.co_name
+        response_schemas = [
+            ResponseSchema(
+                name="총평 2", description="삭제 혹은 수정 후의 내용으로 재작성해야 한다."
+            ),
+            ResponseSchema(
+                name="최종 적법 여부", description="The answer to the user's question.,"
+            ),
+        ]
+        output_parser = StructuredOutputParser.from_response_schemas(response_schemas)
+        format_instructions = output_parser.get_format_instructions()
+
+        prompt = ChatPromptTemplate.from_template(
+            GENERATE_REV_ADVICE_PROMPT,
+            partial_variables={"format_instructions": format_instructions},
+        )
+
+        chain = prompt | self.llm | output_parser
+
+        chain = chain.with_config(
+            {
+                "run_name": inspect.currentframe().f_code.co_name,
+                "tags": [self.llm.model_name],
+            }
+        )
+
+        result = chain.invoke({"jg": jg, "jg_2": jg_2, "revision": revision})
 
         return result

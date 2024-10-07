@@ -33,9 +33,11 @@ class GradioInterface:
                 with gr.Column():
                     result_text = gr.Textbox(label="정관 내용")
                     law_text = gr.Textbox(label="상법")
+                    law_text_2 = gr.Textbox(label="상법시행령")
                 with gr.Column():
                     advice_text = gr.Textbox(label="변호사 조언")
                     abs_advice = gr.Textbox(label="절대적 기재사항 검토 내역")
+                    jus = gr.Textbox(label="적법 여부")
 
             selected_id.change(
                 fn=self.update_indices,
@@ -45,10 +47,11 @@ class GradioInterface:
             index_dropdown.change(
                 fn=self.display_results,
                 inputs=[index_dropdown],
-                outputs=[result_text, law_text, advice_text, abs_advice],
+                outputs=[result_text, law_text, law_text_2, advice_text, abs_advice, jus],
             )
 
         iface.launch(share=False, server_name="0.0.0.0")
+        # iface.launch(share=True, server_name="163.239.28.66", server_port=5000)
 
     def update_indices(self, selected_id):
         input_file = os.path.join(APP_ROOT, f"data/company/{selected_id}_list_jo.json")

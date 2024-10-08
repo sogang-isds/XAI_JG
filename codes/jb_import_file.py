@@ -210,12 +210,12 @@ def generate_gpt(model, input_text):
 
 def get_sb_numbers(category, jg_dict):
     """
-    기재사항에 정의된 카테고리-상법조항 결과에서 상법조항을 반환하는 함수 
+    기재사항에 정의된 카테고리-상법조항 결과에서 상법조항을 반환하는 함수
     """
     categories = category.split("#")
 
     values = []
-    
+
     for cat in categories:
         for key, value in jg_dict["절대적 기재사항"].items():
             if cat in key:
@@ -232,13 +232,14 @@ def get_sb_numbers(category, jg_dict):
         return "관련 조항 없음"
     else:
         return values
-    
+
+
 def get_sb_numbers_base(category, jg_dict):
     """
-    기재사항에 정의된 카테고리-상법조항 결과에서 상법조항을 반환하는 함수 
+    기재사항에 정의된 카테고리-상법조항 결과에서 상법조항을 반환하는 함수
     """
     categories = category.split("#")
-    
+
     for cat in categories:
         for key, value in jg_dict["절대적 기재사항"].items():
             if cat in key:

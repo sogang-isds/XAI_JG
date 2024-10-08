@@ -9,6 +9,7 @@ from openai import OpenAI
 
 from logger import logger
 
+
 def get_embedding(text):
     client = OpenAI()
     response = client.embeddings.create(
@@ -194,6 +195,7 @@ GENERATE_REV_ADVICE_PROMPT = """
 {format_instructions}
 """
 
+
 class LawAdvisorLLM:
     def __init__(self, model_name):
         self.llm = ChatOpenAI(model=model_name, temperature=0.5)
@@ -364,7 +366,6 @@ class LawAdvisorLLM:
         output_parser = StructuredOutputParser.from_response_schemas(response_schemas)
         format_instructions = output_parser.get_format_instructions()
 
-
         prompt = ChatPromptTemplate.from_template(
             REWRITE_JUNYONG_PROMPT,
             partial_variables={"format_instructions": format_instructions},
@@ -388,18 +389,19 @@ class LawAdvisorLLM:
         logger.debug(f"{current_class_name}.{current_method_name} - result: {result}")
 
         return result
-    
-    ### 변호사 수정 사항 제안 
+
+    ### 변호사 수정 사항 제안
     def generate_relative_advice_1(self, jg, sb, sb_tmp):
         """
-        변호사 수정 사항 제안 
+        변호사 수정 사항 제안
         """
         # 로깅을 위한 정보
         current_class_name = self.__class__.__name__
         current_method_name = inspect.currentframe().f_code.co_name
         response_schemas = [
             ResponseSchema(
-                name="수정 필요 정관", description="반드시 정해진 출력 형식에 맞추어 답해야한다."
+                name="수정 필요 정관",
+                description="반드시 정해진 출력 형식에 맞추어 답해야한다.",
             )
         ]
         output_parser = StructuredOutputParser.from_response_schemas(response_schemas)
@@ -423,14 +425,15 @@ class LawAdvisorLLM:
         logger.debug(f"{current_class_name}.{current_method_name} - result: {result}")
 
         return result
-    
+
     def generate_final_advice(self, jg, jg_2, revision):
         # 로깅을 위한 정보
         current_class_name = self.__class__.__name__
         current_method_name = inspect.currentframe().f_code.co_name
         response_schemas = [
             ResponseSchema(
-                name="총평 2", description="삭제 혹은 수정 후의 내용으로 재작성해야 한다."
+                name="총평 2",
+                description="삭제 혹은 수정 후의 내용으로 재작성해야 한다.",
             ),
             ResponseSchema(
                 name="최종 적법 여부", description="The answer to the user's question.,"

@@ -47,14 +47,22 @@ class GradioInterface:
             index_dropdown.change(
                 fn=self.display_results,
                 inputs=[index_dropdown],
-                outputs=[result_text, law_text, law_text_2, advice_text, abs_advice, jus],
+                outputs=[
+                    result_text,
+                    law_text,
+                    law_text_2,
+                    advice_text,
+                    abs_advice,
+                    jus,
+                ],
             )
 
         iface.launch(share=False, server_name="0.0.0.0")
-        # iface.launch(share=True, server_name="163.239.28.66", server_port=5000)
 
     def update_indices(self, selected_id):
         input_file = os.path.join(APP_ROOT, f"data/company/{selected_id}_list_jo.json")
-        self.advisor = LegalAdvisor(input_file, cache_dir=self.cache_dir, gpt_model=GPT_MODEL)
+        self.advisor = LegalAdvisor(
+            input_file, cache_dir=self.cache_dir, gpt_model=GPT_MODEL
+        )
         indices = self.advisor.get_jo_indices()
         return gr.update(choices=indices), "데이터가 성공적으로 캐싱되었습니다."

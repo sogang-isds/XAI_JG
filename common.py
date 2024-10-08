@@ -18,4 +18,4 @@ os.environ["LANGCHAIN_ENDPOINT"] = "https://api.smith.langchain.com"
 os.environ["LANGCHAIN_API_KEY"] = LANGSMITH_API_KEY  # Update to your API key
 
 # Hugging Face Transformers
-os.environ["TOKENIZERS_PARALLELISM"] = 'false'
+os.environ["TOKENIZERS_PARALLELISM"] = "false"

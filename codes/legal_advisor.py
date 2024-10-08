@@ -264,26 +264,6 @@ class LegalAdvisor:
             ],
         ]
 
-        def extract_article_numbers(text):
-            # 입력값이 문자열인지 확인하고, 아니면 빈 리스트 반환
-            if isinstance(text, str):
-                return re.findall(r"제\d+조(?:의\d*)?", text)
-            return []
-
-        def find_matching_index(df, title):
-            if isinstance(title, list) and title:
-                title = title[0].strip()
-            elif isinstance(title, str):
-                title = title.strip()
-            else:
-                return None
-
-            for idx, row in df.iterrows():
-                input_title = extract_article_numbers(row["입력 정관"])
-                if input_title and input_title[0].strip() == title:
-                    return idx
-            return None
-
         df["수정 및 권고사항"] = ""
         df["총평 2"] = ""
         df["최종 적법 여부"] = ""
@@ -301,78 +281,30 @@ class LegalAdvisor:
                 res = self.law_llm.generate_relative_advice_1(sen, "", "")
                 print(res)
 
-                if isinstance(res.get("수정 필요 정관"), list):
-                    # 리스트 형태인 경우 처리
-                    for item in res["수정 필요 정관"]:
-                        if "수정 및 권고사항의 간략한 이유" not in item:
-                            pass
-                        else:
-                            수정_정관_제목 = item[
-                                "변호사 조언에 수정이 필요한 정관 조항의 제목"
-                            ]
-                            참고_정관_제목 = (
-                                item.get("참고해야 하는 정관 조항의 제목")
-                                or item.get("참고해야 하는 정관 조항")
-                                or item.get("참고해야 하는 정관")
-                            )
-                            수정_이유 = item["수정 및 권고사항의 간략한 이유"]
+                advices_list = res.get('Advices', [])
 
-                            수정_정관_제목 = extract_article_numbers(수정_정관_제목)
-                            수정_정관_제목 = 수정_정관_제목[0]
-                            참고_정관_제목 = extract_article_numbers(참고_정관_제목)
-                            참고_정관_제목 = 참고_정관_제목[0]
+                if isinstance(advices_list, list):
 
-                            df.at[수정_정관_row, "수정 및 권고사항"] = 수정_이유
-
-                            if 수정_정관_row is not None and 참고_정관_row is not None:
-                                jg = (
-                                    df.at[수정_정관_row, "입력 정관"]
-                                    + "\n"
-                                    + df.at[수정_정관_row, "총평"]
-                                )
-                                jg_2 = (
-                                    df.at[참고_정관_row, "입력 정관"]
-                                    + "\n"
-                                    + df.at[참고_정관_row, "총평"]
-                                )
-
-                                result = self.law_llm.generate_final_advice(
-                                    jg=jg, jg_2=jg_2, revision=수정_이유
-                                )
-
-                                print(result)
-                                if isinstance(result, dict) and "총평 2" in result:
-                                    df.at[수정_정관_row, "총평"] = result["총평 2"]
-                                    df.at[수정_정관_row, "적법 여부"] = result[
-                                        "최종 적법 여부"
-                                    ]
-                            else:
-                                print(
-                                    f"수정 또는 참고 정관을 찾을 수 없습니다: {수정_정관_제목}, {참고_정관_제목}"
-                                )
-
-                elif isinstance(res.get("수정 필요 정관"), str):
-                    # 단일 딕셔너리 형태인 경우 처리
-                    if "수정 및 권고사항의 간략한 이유" not in res:
-                        pass
-                    else:
-                        수정_정관_제목 = res["수정 필요 정관"]
-                        참고_정관_제목 = (
-                            res.get("참고해야 하는 정관 조항의 제목")
-                            or res.get("참고해야 하는 정관 조항")
-                            or res.get("참고해야 하는 정관")
-                        )
-                        수정_이유 = res["수정 및 권고사항의 간략한 이유"]
+                    for item in advices_list:
+                        if item.get('수정_및_권고사항의_이유') == '수정사항이 없습니다.':
+                            continue
+                        
+                        수정_정관_제목 = item.get('수정_필요_정관')
+                        참고_정관_제목 = item.get('참고_정관')
+                        수정_이유 = item.get('수정_및_권고사항의_이유')
                         print(수정_정관_제목)
 
                         수정_정관_제목 = extract_article_numbers(수정_정관_제목)
+                        수정_정관_제목 = 수정_정관_제목[0]
                         참고_정관_제목 = extract_article_numbers(참고_정관_제목)
-
+                        참고_정관_제목 = 참고_정관_제목[0]
+                        print(수정_정관_제목)
+                        
                         수정_정관_row = find_matching_index(df, 수정_정관_제목)
                         참고_정관_row = find_matching_index(df, 참고_정관_제목)
-
-                        df.at[수정_정관_row, "수정 및 권고사항"] = 수정_이유
-
+                            
+                        df.at[수정_정관_row, '수정 및 권고사항'] = 수정_이유
+                        
                         if 수정_정관_row is not None and 참고_정관_row is not None:
                             jg = (
                                 df.at[수정_정관_row, "입력 정관"]
@@ -385,9 +317,10 @@ class LegalAdvisor:
                                 + df.at[참고_정관_row, "총평"]
                             )
 
-                            result = self.law_llm.generate_final_advice(
-                                jg=jg, jg_2=jg_2, revision=수정_이유
-                            )
+                            res_advisor = LawAdvisorLLM(model_name="gpt-4o")
+                            
+                            result = res_advisor.generate_final_advice(
+                                    jg=jg, jg_2=jg_2, revision=수정_이유)
 
                             print(result)
                             if isinstance(result, dict) and "총평 2" in result:
@@ -395,12 +328,11 @@ class LegalAdvisor:
                                 df.at[수정_정관_row, "적법 여부"] = result[
                                     "최종 적법 여부"
                                 ]
-
-                            else:
-                                print(
-                                    f"수정 또는 참고 정관을 찾을 수 없습니다: {수정_정관_제목}, {참고_정관_제목}"
-                                )
-
+                        else:
+                            print(
+                                f"수정 또는 참고 정관을 찾을 수 없습니다: {수정_정관_제목}, {참고_정관_제목}"
+                            )
+            
         df = df.drop(columns=["최종 적법 여부"])
 
         ### 절대적 기재사항 조언 파트 ###

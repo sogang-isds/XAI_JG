@@ -15,6 +15,7 @@ README.txt
 *.pyc
 *999*
 venv/
+myenv/
 data_cache/
 config.py
 

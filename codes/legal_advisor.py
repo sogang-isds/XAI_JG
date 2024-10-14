@@ -21,7 +21,13 @@ def filter_jo_text(jo_text_list):
 
 
 class LegalAdvisor:
-    def __init__(self, input_file, cache_dir="tmp", gpt_model="gpt-4o"):
+    def __init__(
+        self,
+        input_file,
+        cache_dir="tmp",
+        gpt_model="gpt-4o",
+        doc_vector_file="data/category_to_jo_result_embedding_0830.pkl",
+    ):
         self.law_llm = LawAdvisorLLM(model_name=gpt_model)
 
         # 캐시 디렉토리 생성
@@ -41,28 +47,20 @@ class LegalAdvisor:
             self.jo_text_list, self.vector_file
         )
 
-        self.doc_vectors = np.array(
-            pickle.load(open("./data/category_to_jo_result_embedding_0830.pkl", "rb"))
-        )
-
         logger.info("Generating advice...")
         if os.path.exists(self.cache_file):
+            logger.info(f"Cache file exists. Loading {self.cache_file}")
             df = pd.read_csv(self.cache_file)
-            self.data_cache = (
-                df["입력 정관"],
-                df["관련 상법"],
-                df["관련 상법시행령"],
-                df["적법성"],
-                df["정관과 법령의 비교"],
-                df["관련법령 존재 유무"],
-                df["타 정관 조항"],
-                df["총평"],
-                df["총평 2"],
-                df["적법 여부"],
-            )
+
+            self.df_cache = df
             self.abs_result = load_json(self.abs_file)
 
         else:
+            logger.info("Cache file does not exist. Generating advice...")
+
+            logger.info("Loading vector data...")
+            self.load_doc_vectors(doc_vector_file)
+
             logger.info("Rewritting junyong...")
             self.rewritting_results = []
             self.junyong_bool = []
@@ -82,23 +80,17 @@ class LegalAdvisor:
             self.filtered_jo_text_list = filter_jo_text(self.rewritting_results)
 
             df, abs_result = self.generate_advice()
-            self.data_cache = (
-                df["입력 정관"],
-                df["관련 상법"],
-                df["관련 상법시행령"],
-                df["적법성"],
-                df["정관과 법령의 비교"],
-                df["관련법령 존재 유무"],
-                df["타 정관 조항"],
-                df["총평"],
-                df["총평 2"],
-                df["적법 여부"],
-            )
+
             df.to_csv(self.cache_file, index=False)
             self.abs_result = abs_result
 
+        logger.info("Legal advisor is ready.")
+
+    def load_doc_vectors(self, doc_vector_file):
+        self.doc_vectors = np.array(pickle.load(open(doc_vector_file, "rb")))
+
     def get_jo_indices(self):
-        return [str(i) for i in self.data_cache[0].index]
+        return list(self.input_jg.keys())
 
     def rewritting_junyong(self, jo):
         """
@@ -373,10 +365,10 @@ class LegalAdvisor:
     def display_results(self, selected_index):
         idx = int(selected_index)
 
-        jo_text = self.data_cache[0][idx]  # 정관 내용
-        law_text = self.data_cache[1][idx]  # 상법
-        law_text_2 = self.data_cache[2][idx]  # 상법시행령
-        advice_text = str(self.data_cache[7][idx])  # 총평
-        jus = self.data_cache[9][idx]  # 적법 여부
+        jo_text = self.df_cache["입력 정관"][idx]  # 정관 내용
+        law_text = self.df_cache["관련 상법"][idx]
+        law_text_2 = self.df_cache["관련 상법시행령"][idx]
+        advice_text = self.df_cache["총평"][idx]
+        jus = self.df_cache["적법 여부"][idx]
 
         return (jo_text, law_text, law_text_2, advice_text, self.abs_result, jus)

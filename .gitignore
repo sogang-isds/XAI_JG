@@ -18,6 +18,7 @@ venv/
 myenv/
 data_cache/
 config.py
+tmp/
 
 
 ### JupyterNotebooks template

@@ -187,7 +187,7 @@ class LegalAdvisor:
             if category_result in public_list:
                 if condition is True:
                     # 상장 회사일 경우 
-                    rel_result = self.law_llm.generate_relative_advice(jo_text, sb, sb_content, condition  =True)
+                    rel_result = self.law_llm.generate_relative_advice(jo_text, sb, sb_content, condition=True)
                 elif condition is False:
                     # 비상장 회사일 경우 
                     rel_result = self.law_llm.generate_relative_advice(jo_text, sb, sb_content, condition=False)

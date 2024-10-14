@@ -3,6 +3,7 @@ import os
 import pandas as pd
 
 from codes.llm import LawAdvisorLLM, generate_category_text, generate_paragraph_vectors
+from logger import logger
 from utils.utils import load_json, save_to_json
 from codes.graph import LangGraph
 from .jb_import_file import *
@@ -35,31 +36,16 @@ class LegalAdvisor:
         self.input_jg = load_json(input_file)
         self.jo_text_list = list(self.input_jg.values())
 
+        logger.info("Generating paragraph vectors...")
         self.paragraph_vectors = generate_paragraph_vectors(
             self.jo_text_list, self.vector_file
         )
-
-        self.rewritting_results = []
-        self.junyong_bool = []
-        self.junyong = []
-        for jo in self.jo_text_list:
-            if "준용" in jo:
-                rewritting_result, junyong_jo = self.rewritting_junyong(jo)
-                self.rewritting_results.append(rewritting_result)
-                self.junyong_bool.append(True)
-                self.junyong.append(junyong_jo)
-            else:
-                self.rewritting_results.append(jo)
-                self.junyong_bool.append(False)
-                self.junyong.append("")
-
-        # 조 이름의 앞부분이 번호 제거된 텍스트 리스트
-        self.filtered_jo_text_list = filter_jo_text(self.rewritting_results)
 
         self.doc_vectors = np.array(
             pickle.load(open("./data/category_to_jo_result_embedding_0830.pkl", "rb"))
         )
 
+        logger.info("Generating advice...")
         if os.path.exists(self.cache_file):
             df = pd.read_csv(self.cache_file)
             self.data_cache = (
@@ -77,6 +63,24 @@ class LegalAdvisor:
             self.abs_result = load_json(self.abs_file)
 
         else:
+            logger.info("Rewritting junyong...")
+            self.rewritting_results = []
+            self.junyong_bool = []
+            self.junyong = []
+            for jo in self.jo_text_list:
+                if "준용" in jo:
+                    rewritting_result, junyong_jo = self.rewritting_junyong(jo)
+                    self.rewritting_results.append(rewritting_result)
+                    self.junyong_bool.append(True)
+                    self.junyong.append(junyong_jo)
+                else:
+                    self.rewritting_results.append(jo)
+                    self.junyong_bool.append(False)
+                    self.junyong.append("")
+
+            # 조 이름의 앞부분이 번호 제거된 텍스트 리스트
+            self.filtered_jo_text_list = filter_jo_text(self.rewritting_results)
+
             df, abs_result = self.generate_advice()
             self.data_cache = (
                 df["입력 정관"],
@@ -97,6 +101,9 @@ class LegalAdvisor:
         return [str(i) for i in self.data_cache[0].index]
 
     def rewritting_junyong(self, jo):
+        """
+        준용한다는 표현이 있는 조항이 있을 경우 해당 조의 원문을 참조하여 원문의 내용이 포함되도록 조항을 재작성하는 함수
+        """
 
         pattern = r"제\s?\d+\s?조(?:의\s?\d+)?"
         target_lines = ""
@@ -281,17 +288,20 @@ class LegalAdvisor:
                 res = self.law_llm.generate_relative_advice_1(sen, "", "")
                 print(res)
 
-                advices_list = res.get('Advices', [])
+                advices_list = res.get("Advices", [])
 
                 if isinstance(advices_list, list):
 
                     for item in advices_list:
-                        if item.get('수정_및_권고사항의_이유') == '수정사항이 없습니다.':
+                        if (
+                            item.get("수정_및_권고사항의_이유")
+                            == "수정사항이 없습니다."
+                        ):
                             continue
-                        
-                        수정_정관_제목 = item.get('수정_필요_정관')
-                        참고_정관_제목 = item.get('참고_정관')
-                        수정_이유 = item.get('수정_및_권고사항의_이유')
+
+                        수정_정관_제목 = item.get("수정_필요_정관")
+                        참고_정관_제목 = item.get("참고_정관")
+                        수정_이유 = item.get("수정_및_권고사항의_이유")
                         print(수정_정관_제목)
 
                         수정_정관_제목 = extract_article_numbers(수정_정관_제목)
@@ -299,12 +309,12 @@ class LegalAdvisor:
                         참고_정관_제목 = extract_article_numbers(참고_정관_제목)
                         참고_정관_제목 = 참고_정관_제목[0]
                         print(수정_정관_제목)
-                        
+
                         수정_정관_row = find_matching_index(df, 수정_정관_제목)
                         참고_정관_row = find_matching_index(df, 참고_정관_제목)
-                            
-                        df.at[수정_정관_row, '수정 및 권고사항'] = 수정_이유
-                        
+
+                        df.at[수정_정관_row, "수정 및 권고사항"] = 수정_이유
+
                         if 수정_정관_row is not None and 참고_정관_row is not None:
                             jg = (
                                 df.at[수정_정관_row, "입력 정관"]
@@ -318,9 +328,10 @@ class LegalAdvisor:
                             )
 
                             res_advisor = LawAdvisorLLM(model_name="gpt-4o")
-                            
+
                             result = res_advisor.generate_final_advice(
-                                    jg=jg, jg_2=jg_2, revision=수정_이유)
+                                jg=jg, jg_2=jg_2, revision=수정_이유
+                            )
 
                             print(result)
                             if isinstance(result, dict) and "총평 2" in result:
@@ -332,7 +343,7 @@ class LegalAdvisor:
                             print(
                                 f"수정 또는 참고 정관을 찾을 수 없습니다: {수정_정관_제목}, {참고_정관_제목}"
                             )
-            
+
         df = df.drop(columns=["최종 적법 여부"])
 
         ### 절대적 기재사항 조언 파트 ###

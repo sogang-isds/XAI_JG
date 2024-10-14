@@ -46,6 +46,7 @@ def generate_paragraph_vectors(text_list: list, vector_file: str):
         np.array: paragraph vectors
     """
     if os.path.exists(vector_file):
+        logger.info(f"Loading paragraph vectors from {vector_file}")
         paragraph_vectors = pickle.load(open(vector_file, "rb"))
         return np.array(paragraph_vectors)
 

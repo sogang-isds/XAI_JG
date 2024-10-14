@@ -6,6 +6,9 @@ from langchain.output_parsers import ResponseSchema, StructuredOutputParser
 from langchain_core.prompts import ChatPromptTemplate
 import numpy as np
 from openai import OpenAI
+from typing import List
+from langchain_core.output_parsers import JsonOutputParser
+from pydantic import BaseModel, Field
 
 from logger import logger
 
@@ -98,9 +101,7 @@ GENERATE_REL_ADVICE_PROMPT = """
 #관련 상법#이 모두 "관련 조항 없음" 으로 나타난 경우, "정관과 법령의 비교" 란에 "검색된 법령 없음" 으로 적어라. 그렇지 않다면 #사용자 정관 조항#에서 언급하는 것에 해당되는 모든 #관련 상법# 조항과 비교하여 적법성을 면밀히 판단하라. 법령이 규정한 내용을 확대 해석한 정관 조항은 법령 위반 소지사항이 우려되므로 수정을 제안하라. 적법하다고 판단하였더라도, 법에서 규정한 숫자나 값을 위배하지는 않았는지 #관련 법령#의 다른 부분을 확인하고 다시 한 번 검토하여 확실한 것만 "적법성"에 상세히 이유를 적어라. #사용자 정관 조항#이 여러 항으로 구분되어 있다 하더라도, 전체를 고려하며 한번에 모든 조언을 생성하라.
 "정관과 법령의 비교"에는 #관련 상법#의 어떤 부분이 #사용자 정관 조항#의 적법성을 판단하는데 사용되었는지만 간략하게 적고, "관련법령 존재 유무"는 "True"로 답하라. 만약 실질적으로 #관련 상법#의 내용이 #사용자 정관 조항#의 적법성을 판단하는데 관련이 없는 경우, 그 이유를 "정관과 법령의 비교"에 적고, "관련상법 존재 유무"는 "False"로 답하라.
 만약 #사용자 정관 조항#에서 언급하고 있는 다른 정관 조항이 있다면 "타 정관 조항"에 해당 조항 번호(예: 제25조,제11조의2)를 '조' 단위까지만 기입하라. 언급하는 정관 조항의 갯수가 여러 개일 경우, #로 구분하여 답하라. 없다면 "타 정관 조항"에 "없음"이라고 답하라.
-연관된 법령이 없으면 없기 때문에 평가할 수 없다고 총평을 작성하고, 수정사항이 있다면 수정사항에 집중하여 총평을 작성하라.
-최종적으로 총평을 확인하고 "적법 여부"에 주어진 정관이 적법할 경우 "적법", 적법하지 않을 경우 "부적법", 법에 저촉되진 않으나 변호사의 확인이 필요하다고 판단할 경우 "확인 필요"라고 답하라.
-위의 요구사항을 모두 만족하는 JSON 형식으로 #RESPONSE FORMAT#에 맞게 답하라.
+연관된 법령이 없으면 없기 때문에 평가할 수 없다고 총평을 작성하고, 수정사항이 있다면 수정사항에 집중하여 총평을 작성하라. 수정사항 제안 시 불필요한 권고나 제안은 하지 않고 간결하게 작성해야 한다. 
 
 {format_instructions}
 """
@@ -159,12 +160,7 @@ GENERATE_REL_ADVICE_PROMPT_1 = """
 셋째, 다른 정관 조항을 참조하지 않아도 되는 경우, 기존 정관과 상법과의 재검토 또는 재작성은 하지 않아야 한다.
 수정사항이 없을 경우, 반드시 "수정사항이 없습니다."라는 문구를 포함시켜야 한다.
 
-만약 특정 변호사 조언에 수정이 필요하고 다른 정관 조항을 참고해야 한다면, *반드시* 아래와 **동일한 형식으로만** 출력하라. 임의로 형식의 이름을 수정해서는 절대 안 된다.
-- 변호사 조언에 수정이 필요한 정관 조항의 제목
-- 참고해야 하는 정관 조항의 제목
-- 수정 및 권고사항의 간략한 이유
-
-위의 요구사항을 모두 만족하는 JSON 형식으로 #RESPONSE FORMAT#에 맞게 답하라.
+만약 특정 변호사 조언에 수정이 필요하고 다른 정관 조항을 참고해야 한다면, 형식에 맞춰 친절하게 답하라.
 
 {format_instructions}
 """
@@ -185,10 +181,10 @@ GENERATE_REV_ADVICE_PROMPT = """
 
 #수정사항#에 **권고사항을 삭제** 또는 해당 내용이 **타 조항에 이미 존재** 한다고 할 경우 #변호사 조언#에서 해당 내용을 **완전히 삭제**해야 한다.
 #수정사항#에 *금액의 일관성을 위해 수정해야 한다고* 할 경우 "금액을 일치시켜야 합니다." 로 수정해야 한다. 
+*수정사항이 없다*고 할 경우 변호사 조언을 수정하지 않아야 한다.
 수정사항에 대해 다시 언급해서는 절대 안 되며, 반드시 **삭제 혹은 수정 후의 내용만을** 바탕으로 간결하게 작성하라.
 변호사 조언을 논리적 일관성을 유지하면서 자연스럽게 수정해야한다. 
 현재 조항이 법적으로 적법하다면, "따라서 현재 정관은 적법합니다."라는 문구를 포함시켜라.
-최종적으로 수정된 변호사 조언을 확인하고 "최종 적법 여부"에 주어진 정관이 적법할 경우 "적법", 적법하지 않은 경우 "부적법", 법에 저촉되진 않으나 변호사의 확인이 필요하다고 판단할 경우 "확인 필요"라고 답하라.
 
 위의 요구사항을 모두 만족하는 JSON 형식으로 #RESPONSE FORMAT#에 맞게 친절하게 답하라.
 
@@ -247,24 +243,24 @@ class LawAdvisorLLM:
 
         response_schemas = [
             ResponseSchema(
-                name="적법성", description="The answer to the user's question.,"
+                name="적법성", description="이유를 적어야 한다."
             ),
             ResponseSchema(
                 name="정관과 법령의 비교",
-                description="The answer to the user's question.,",
+                description="사용자 질문에 답하기 위해 사용된 '관련 상법' 또는 '관련 상법시행령' 이어야 한다.",
             ),
             ResponseSchema(
                 name="관련법령 존재 유무",
-                description="The answer to the user's question.,",
+                description="TRUE, FALSE 중에서만 답해야 한다.",
             ),
             ResponseSchema(
-                name="타 정관 조항", description="The answer to the user's question.,"
+                name="타 정관 조항", description="정관에서 언급한 다른 조항 번호를 '조' 단위까지만 기입하고, 없을 경우 '없음'이라고 적어야 한다."
             ),
             ResponseSchema(
-                name="총평", description="The answer to the user's question.,"
+                name="총평", description="정관과 법령을 보고 변호사 조언을 작성해야 하며, 반드시 '-입니다.'체로 작성해야 한다."
             ),
             ResponseSchema(
-                name="적법 여부", description="The answer to the user's question.,"
+                name="적법 여부", description="총평을 보고 주어진 정관이 적법할 경우 '적법', 적법하지 않을 경우 '부적법', 법에 저촉되진 않으나 변호사의 확인이 필요하다고 판단할 경우 '확인 필요'라고 답해야 한다."
             ),
         ]
         output_parser = StructuredOutputParser.from_response_schemas(response_schemas)
@@ -400,11 +396,28 @@ class LawAdvisorLLM:
         current_method_name = inspect.currentframe().f_code.co_name
         response_schemas = [
             ResponseSchema(
-                name="수정 필요 정관",
-                description="반드시 정해진 출력 형식에 맞추어 답해야한다.",
+                name="수정_필요_정관",
+                description="반드시 정관 조항의 제목을 가져와야 한다.",
+            ),
+            ResponseSchema(
+                name="참고_정관",
+                description="반드시 정관 조항의 제목을 가져와야 한다.",
+            ),
+            ResponseSchema(
+                name="수정_및_권고사항의_이유",
+                description="반드시 이유를 함께 작성해야 한다.",
             )
         ]
-        output_parser = StructuredOutputParser.from_response_schemas(response_schemas)
+        
+        class Advice(BaseModel):
+            수정_필요_정관: str = Field(description="정관 조항의 제목")
+            참고_정관: str = Field(description="정관 조항의 제목")
+            수정_및_권고사항의_이유: str = Field(description="이유")
+
+        class Advices(BaseModel):
+            Advices: List[Advice] = Field(description="list of advice")
+            
+        output_parser = JsonOutputParser(pydantic_object=Advices)
         format_instructions = output_parser.get_format_instructions()
 
         prompt = ChatPromptTemplate.from_template(
@@ -421,10 +434,16 @@ class LawAdvisorLLM:
             }
         )
 
-        result = chain.invoke({"jg": jg, "sb": sb, "sb_tmp": sb_tmp})
+        try:
+            result = chain.invoke({"jg": jg, "sb": sb, "sb_tmp": sb_tmp})
+        except Exception as e:
+            # 예외가 발생했을 때 예외 처리
+            result = {'수정_필요_정관': ' ', '참고_정관': ' ', '수정_및_권고사항의_이유': '수정사항이 없습니다.'}
+            
         logger.debug(f"{current_class_name}.{current_method_name} - result: {result}")
 
         return result
+        
 
     def generate_final_advice(self, jg, jg_2, revision):
         # 로깅을 위한 정보
@@ -433,10 +452,10 @@ class LawAdvisorLLM:
         response_schemas = [
             ResponseSchema(
                 name="총평 2",
-                description="삭제 혹은 수정 후의 내용으로 재작성해야 한다.",
+                description="삭제 혹은 수정 후의 내용으로 변호사 조언을 재작성해야 한다.",
             ),
             ResponseSchema(
-                name="최종 적법 여부", description="The answer to the user's question.,"
+                name="최종 적법 여부", description="최종적으로 수정된 변호사 조언을 확인하고 '최종 적법 여부'에 주어진 정관이 적법할 경우 '적법', 적법하지 않은 경우 '부적법', 법에 저촉되진 않으나 변호사의 확인이 필요하다고 판단할 경우 '확인 필요'라고 답하라."
             ),
         ]
         output_parser = StructuredOutputParser.from_response_schemas(response_schemas)
@@ -457,5 +476,6 @@ class LawAdvisorLLM:
         )
 
         result = chain.invoke({"jg": jg, "jg_2": jg_2, "revision": revision})
+        logger.debug(f"{current_class_name}.{current_method_name} - result: {result}")
 
         return result

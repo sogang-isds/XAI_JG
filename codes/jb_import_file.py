@@ -296,7 +296,7 @@ def find_law_content(law_articles, data):
 def extract_article_numbers(text):
     # 입력값이 문자열인지 확인하고, 아니면 빈 리스트 반환
     if isinstance(text, str):
-        return re.findall(r'제\d+조(?:의\d*)?', text)
+        return re.findall(r'제\s*\d+\s*조(?:의\d*)?', text)
     return []
 
 def find_matching_index(df, title):

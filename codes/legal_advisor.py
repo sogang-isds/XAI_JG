@@ -149,6 +149,9 @@ class LegalAdvisor:
         result_advice4 = []
         result_advice5 = []
         result_advice6 = []
+        condition = '안녕'
+        
+        public_list = ['사외 이사의 선임', '이사의 임기', '이사의 수', '감사위원회 설치', '감사위원회위원 선임 및 해임 시 의결권 제한비율', '주식매수선택권의 부여', '이사회 결의에 의한 주식매수선택권 부여']
 
         for idx, (jo_text, category_list, junyong_bool) in enumerate(
             zip(self.filtered_jo_text_list, searched_results, self.junyong_bool)
@@ -157,6 +160,7 @@ class LegalAdvisor:
             category_result = self.law_llm.generate_category_label(
                 jo_text, category_text
             )
+            print(category_result)
 
             result_category_list.append(category_result)
 
@@ -178,8 +182,20 @@ class LegalAdvisor:
                 map_law_to_sb_dict(extract_clause_number(sb)), sb_law
             )
             sb_content_list.append(sb_content)
+            
+            ## 상장 여부에 따라 변호사 조언 생성 
+            if category_result in public_list:
+                if condition is True:
+                    # 상장 회사일 경우 
+                    rel_result = self.law_llm.generate_relative_advice(jo_text, sb, sb_content, condition  =True)
+                elif condition is False:
+                    # 비상장 회사일 경우 
+                    rel_result = self.law_llm.generate_relative_advice(jo_text, sb, sb_content, condition=False)
+                else:
+                    rel_result = self.law_llm.generate_relative_advice(jo_text, sb, sb_content, condition=None)
+            else:
+                rel_result = self.law_llm.generate_relative_advice(jo_text, sb, sb_content)
 
-            rel_result = self.law_llm.generate_relative_advice(jo_text, sb, sb_content)
 
             result_advice1.append(rel_result["적법성"])
             result_advice2.append(rel_result["정관과 법령의 비교"])

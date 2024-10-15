@@ -39,6 +39,8 @@ class LegalAdvisor:
         self.cache_file = os.path.join(self.cache_dir, f"cache_result.csv")
         self.vector_file = os.path.join(self.cache_dir, "paragraph_embedding.pkl")
         self.abs_file = os.path.join(self.cache_dir, "abs_result.json")
+        self.advice_cache_file = os.path.join(self.cache_dir, "advice_cache.pkl")
+        self.rewrite_cache_file = os.path.join(self.cache_dir, "rewrite_cache.pkl")
 
         #
         # 데이터 로드
@@ -122,14 +124,23 @@ class LegalAdvisor:
                 return output_dict
 
             do_parallel = True
-            do_rewrite = False
+            do_rewrite = True
 
-            if do_parallel and do_rewrite:
-                rewrite_outputs = parallel_rewrite_junyong(self.jo_text_list)
+            if os.path.exists(self.rewrite_cache_file):
+                logger.info(
+                    f"Rewrite cache file exists. Loading {self.rewrite_cache_file}"
+                )
+                rewrite_outputs = pickle.load(open(self.rewrite_cache_file, "rb"))
             else:
-                rewrite_outputs = []
-                for jo in self.jo_text_list:
-                    rewrite_outputs.append(rewrite_junyong(jo, do_rewrite))
+                if do_parallel and do_rewrite:
+                    rewrite_outputs = parallel_rewrite_junyong(self.jo_text_list)
+                else:
+                    rewrite_outputs = []
+                    for jo in self.jo_text_list:
+                        rewrite_outputs.append(rewrite_junyong(jo, do_rewrite))
+
+                # cache 파일 저장
+                pickle.dump(rewrite_outputs, open(self.rewrite_cache_file, "wb"))
 
             # 준용한 조항을 재작성한 결과를 리스트로 저장
             self.rewritting_results = [
@@ -237,7 +248,7 @@ class LegalAdvisor:
 
         return category_result, sb, sb_content, rel_result
 
-    def parallel_generate_advice(        
+    def parallel_generate_advice(
         self, filtered_jo_text_list, searched_category_list, junyong_bool
     ):
         """
@@ -279,22 +290,28 @@ class LegalAdvisor:
 
         do_parallel = True
 
-        if do_parallel:
-            advice_results = self.parallel_generate_advice(
-                self.filtered_jo_text_list,
-                self.searched_category_list,
-                self.junyong_bool,
-            )
+        if os.path.exists(self.advice_cache_file):
+            advice_results = pickle.load(open(self.advice_cache_file, "rb"))
         else:
-            advice_results = []
-            for jo_text, category_name_list, junyong_bool in zip(
-                self.filtered_jo_text_list,
-                self.searched_category_list,
-                self.junyong_bool,
-            ):
-                advice_results.append(
-                    self.generate_advice(jo_text, category_name_list, junyong_bool)
+            if do_parallel:
+                advice_results = self.parallel_generate_advice(
+                    self.filtered_jo_text_list,
+                    self.searched_category_list,
+                    self.junyong_bool,
                 )
+            else:
+                advice_results = []
+                for jo_text, category_name_list, junyong_bool in zip(
+                    self.filtered_jo_text_list,
+                    self.searched_category_list,
+                    self.junyong_bool,
+                ):
+                    advice_results.append(
+                        self.generate_advice(jo_text, category_name_list, junyong_bool)
+                    )
+
+            # cache 파일 저장
+            pickle.dump(advice_results, open(self.advice_cache_file, "wb"))
 
         for idx, (category_result, sb, sb_content, rel_result) in enumerate(
             advice_results
@@ -332,7 +349,7 @@ class LegalAdvisor:
         for i, stock_category_list in enumerate(self.category_group_list):
             sen = ""
             for idx, category in enumerate(df["카테고리"]):
-                tmp = category.split("#")[0]
+                tmp = category.split("#")[:1]  # list 형태
 
                 if set(tmp) <= set(stock_category_list):
                     sen += f"정관 조항 : {df['입력 정관'][idx]}\n변호사 조언 : {df['총평'][idx]}\n\n"

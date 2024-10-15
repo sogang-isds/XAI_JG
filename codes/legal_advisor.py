@@ -312,9 +312,7 @@ class LegalAdvisor:
                         print(수정_정관_제목)
 
                         수정_정관_제목 = extract_article_numbers(수정_정관_제목)
-                        수정_정관_제목 = 수정_정관_제목[0]
                         참고_정관_제목 = extract_article_numbers(참고_정관_제목)
-                        참고_정관_제목 = 참고_정관_제목[0]
                         print(수정_정관_제목)
 
                         수정_정관_row = find_matching_index(df, 수정_정관_제목)

@@ -46,7 +46,7 @@ class LegalAdvisor:
         self.input_jg = load_json(input_file)
         self.jo_text_list = list(self.input_jg.values())
 
-        self.category_list = load_json("data/category_list.json")
+        self.category_group_list = load_json("data/category_list.json")
 
         jg_sb_dict, ref_sb, rewritten_jg, sb_law = DataLoader.load_data()
         self.jg_sb_dict = jg_sb_dict
@@ -237,6 +237,32 @@ class LegalAdvisor:
 
         return category_result, sb, sb_content, rel_result
 
+    def parallel_generate_advice(        
+        self, filtered_jo_text_list, searched_category_list, junyong_bool
+    ):
+        """
+        병렬처리: 조항별로 변호사 조언을 생성하는 메소드
+        """
+        results = [None] * len(filtered_jo_text_list)
+
+        with concurrent.futures.ThreadPoolExecutor() as executor:
+            # 입력 리스트와 인덱스를 함께 전달
+            futures = {
+                executor.submit(
+                    self.generate_advice, jo_text, category_name_list, junyong_bool
+                ): i
+                for i, (jo_text, category_name_list, junyong_bool) in enumerate(
+                    zip(filtered_jo_text_list, searched_category_list, junyong_bool)
+                )
+            }
+
+            # 결과를 순서대로 저장
+            for future in concurrent.futures.as_completed(futures):
+                index = futures[future]
+                results[index] = future.result()
+
+        return results
+
     def generate_advices(self):
         """
         모든 조항에 대한 변호사 조언을 생성하는 메소드
@@ -251,17 +277,28 @@ class LegalAdvisor:
         result_advice5 = []
         result_advice6 = []
 
-        for idx, (jo_text, category_name_list, junyong_bool) in enumerate(
-            zip(
+        do_parallel = True
+
+        if do_parallel:
+            advice_results = self.parallel_generate_advice(
                 self.filtered_jo_text_list,
                 self.searched_category_list,
                 self.junyong_bool,
             )
-        ):
-            category_result, sb, sb_content, rel_result = self.generate_advice(
-                jo_text, category_name_list, junyong_bool
-            )
+        else:
+            advice_results = []
+            for jo_text, category_name_list, junyong_bool in zip(
+                self.filtered_jo_text_list,
+                self.searched_category_list,
+                self.junyong_bool,
+            ):
+                advice_results.append(
+                    self.generate_advice(jo_text, category_name_list, junyong_bool)
+                )
 
+        for idx, (category_result, sb, sb_content, rel_result) in enumerate(
+            advice_results
+        ):
             result_category_list.append(category_result)
             sb_list.append(sb)
             sb_content_list.append(sb_content)
@@ -292,11 +329,10 @@ class LegalAdvisor:
         df["최종 적법 여부"] = ""
 
         # 각 카테고리별로 리스트를 생성하고 함수를 호출하고, 결과를 바로 처리
-        for i, stock_category_list in enumerate(self.category_list):
+        for i, stock_category_list in enumerate(self.category_group_list):
             sen = ""
             for idx, category in enumerate(df["카테고리"]):
-                tmp = category.split("#")
-                tmp = tmp[:1]
+                tmp = category.split("#")[0]
 
                 if set(tmp) <= set(stock_category_list):
                     sen += f"정관 조항 : {df['입력 정관'][idx]}\n변호사 조언 : {df['총평'][idx]}\n\n"

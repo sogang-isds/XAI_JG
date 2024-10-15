@@ -144,7 +144,7 @@ class LegalAdvisor:
             # 재작성된 정관을 이용하여 카테고리 검색
             self.searched_category_list = self.search_category_rewritten_jg()
 
-            df, abs_result = self.generate_advice()
+            df, abs_result = self.generate_advices()
             self.df_cache = df
 
             df.to_csv(self.cache_file, index=False)
@@ -210,7 +210,37 @@ class LegalAdvisor:
 
         return searched_category_list
 
-    def generate_advice(self):
+    def generate_advice(self, jo_text, category_name_list, junyong_bool):
+        """
+        조항별로 변호사 조언을 생성하는 메소드
+        """
+        category_text = generate_category_text(category_name_list)
+        category_result = self.law_llm.generate_category_label(jo_text, category_text)
+
+        if junyong_bool:
+            sb_numbers = get_sb_numbers(category_result, self.jg_sb_dict)
+        else:
+            sb_numbers = get_sb_numbers_base(category_result, self.jg_sb_dict)
+
+        ref_sb_dict = {}
+        for line in self.ref_sb:
+            match = re.match(r"(제\d+조의?\d*)", line)
+            if match:
+                ref_sb_dict[match.group(1)] = line
+        sb = replace_jg_value(sb_numbers, ref_sb_dict)
+
+        sb_content = find_law_content(
+            map_law_to_sb_dict(extract_clause_number(sb)), self.sb_law
+        )
+
+        rel_result = self.law_llm.generate_relative_advice(jo_text, sb, sb_content)
+
+        return category_result, sb, sb_content, rel_result
+
+    def generate_advices(self):
+        """
+        모든 조항에 대한 변호사 조언을 생성하는 메소드
+        """
         result_category_list = []
         sb_list = []
         sb_content_list = []
@@ -228,33 +258,13 @@ class LegalAdvisor:
                 self.junyong_bool,
             )
         ):
-            category_text = generate_category_text(category_name_list)
-            category_result = self.law_llm.generate_category_label(
-                jo_text, category_text
+            category_result, sb, sb_content, rel_result = self.generate_advice(
+                jo_text, category_name_list, junyong_bool
             )
 
             result_category_list.append(category_result)
-
-            if junyong_bool:
-                sb_numbers = get_sb_numbers(category_result, self.jg_sb_dict)
-            else:
-                sb_numbers = get_sb_numbers_base(category_result, self.jg_sb_dict)
-
-            ref_sb_dict = {}
-            for line in self.ref_sb:
-                match = re.match(r"(제\d+조의?\d*)", line)
-                if match:
-                    ref_sb_dict[match.group(1)] = line
-            sb = replace_jg_value(sb_numbers, ref_sb_dict)
-
             sb_list.append(sb)
-
-            sb_content = find_law_content(
-                map_law_to_sb_dict(extract_clause_number(sb)), self.sb_law
-            )
             sb_content_list.append(sb_content)
-
-            rel_result = self.law_llm.generate_relative_advice(jo_text, sb, sb_content)
 
             result_advice1.append(rel_result["적법성"])
             result_advice2.append(rel_result["정관과 법령의 비교"])
@@ -379,7 +389,7 @@ class LegalAdvisor:
         jo_text = self.df_cache["입력 정관"][idx]  # 정관 내용
         law_text = self.df_cache["관련 상법"][idx]
         law_text_2 = self.df_cache["관련 상법시행령"][idx]
-        advice_text = self.df_cache["총평"][idx]
+        advice_text = self.df_cache["총평"][idx]  # 변호사 조언
         jus = self.df_cache["적법 여부"][idx]
 
         return (jo_text, law_text, law_text_2, advice_text, self.abs_result, jus)

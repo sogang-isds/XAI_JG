@@ -83,8 +83,8 @@ class LegalAdvisor:
 
                 return results
 
-            def rewrite_junyong(jo):
-                if "준용" in jo:
+            def rewrite_junyong(jo, do_rewrite=True):
+                if "준용" in jo and do_rewrite:
                     rewritting_result, junyong_jo = self.rewritting_junyong(jo)
 
                     output_dict = {
@@ -102,12 +102,14 @@ class LegalAdvisor:
                 return output_dict
 
             do_parallel = True
-            if do_parallel:
+            do_rewrite = False
+
+            if do_parallel and do_rewrite:
                 rewrite_outputs = parallel_rewrite_junyong(self.jo_text_list)
             else:
                 rewrite_outputs = []
                 for jo in self.jo_text_list:
-                    rewrite_outputs.append(rewrite_junyong(jo))
+                    rewrite_outputs.append(rewrite_junyong(jo, do_rewrite))
 
             # 준용한 조항을 재작성한 결과를 리스트로 저장
             self.rewritting_results = [

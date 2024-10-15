@@ -306,7 +306,9 @@ def extract_article_numbers(text):
 def find_matching_index(df, title):
     for idx, row in df.iterrows():
         input_title = extract_article_numbers(row["입력 정관"])
-        if input_title and input_title[0].strip() == title:
+        input_title = input_title.strip()
+
+        if input_title == title:
             return idx
 
     return None

@@ -164,21 +164,33 @@ class LegalAdvisor:
 
         return rewritting_result, junyong_target
 
+    def search_category_rewritten_jg(self, corpus_list, text_list, category_list):
+        """
+        카테고리 텍스트를 입력받아 재작성된 정관에서 해당 카테고리에 해당하는 조항을 찾는 함수
+        """
+        searched_index_list = getting_bm25_with_cosine_sim(
+            corpus_list, text_list, self.paragraph_vectors, self.doc_vectors
+        )
+
+        searched_category_list = []  # 검색된 카테고리명 리스트
+        for top_list in searched_index_list:
+            category_name_list = []
+            for idx in list(top_list):
+                category_name_list.append(category_list[idx])
+
+            searched_category_list.append(category_name_list)
+
+        return searched_category_list
+
     def generate_advice(self):
         (jg_sb_dict, ref_sb, rewritten_jg, sb_law) = DataLoader.load_data()
 
         corpus = rewritten_jg["generated 조항"].to_list()
+        category_list = rewritten_jg["Details"].to_list()
 
-        search_index_list = getting_bm25_with_cosine_sim(
-            corpus, self.filtered_jo_text_list, self.paragraph_vectors, self.doc_vectors
+        searched_category_list = self.search_category_rewritten_jg(
+            corpus, self.filtered_jo_text_list, category_list
         )
-        searched_results = []
-        for top_list in search_index_list:  # top_list: 5개의 상위 인덱스
-            searched_corpus_list = []
-            for idx in list(top_list):
-                searched_corpus_list.append(corpus[idx])
-
-            searched_results.append(searched_corpus_list)
 
         result_category_list = []
         sb_list = []
@@ -190,10 +202,10 @@ class LegalAdvisor:
         result_advice5 = []
         result_advice6 = []
 
-        for idx, (jo_text, category_list, junyong_bool) in enumerate(
-            zip(self.filtered_jo_text_list, searched_results, self.junyong_bool)
+        for idx, (jo_text, category_name_list, junyong_bool) in enumerate(
+            zip(self.filtered_jo_text_list, searched_category_list, self.junyong_bool)
         ):
-            category_text = generate_category_text(rewritten_jg, category_list)
+            category_text = generate_category_text(category_name_list)
             category_result = self.law_llm.generate_category_label(
                 jo_text, category_text
             )

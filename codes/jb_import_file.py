@@ -291,24 +291,20 @@ def find_law_content(law_articles, data):
     return "\n\n".join(content_list) if content_list else "\n"
 
 
-## clustering 상법 조항 반환  
-
 def extract_article_numbers(text):
-    # 입력값이 문자열인지 확인하고, 아니면 빈 리스트 반환
-    if isinstance(text, str):
-        return re.findall(r'제\s*\d+\s*조(?:의\d*)?', text)
-    return []
+    """
+    입력값이 문자열인지 확인하고, 아니면 빈 문자열 반환
+    """
+    results = re.findall(r"제\s*\d+\s*조(?:의\d*)?", text)
+    try:
+        return results[0].strip()
+    except IndexError:
+        return ""
 
 def find_matching_index(df, title):
-    if isinstance(title, list) and title:
-        title = title[0].strip()  
-    elif isinstance(title, str):
-        title = title.strip() 
-    else:
-        return None  
     
     for idx, row in df.iterrows():
         input_title = extract_article_numbers(row['입력 정관'])
-        if input_title and input_title[0].strip() == title:
+        if input_title and input_title.strip() == title:
             return idx
     return None

@@ -405,11 +405,11 @@ class LawAdvisorLLM:
         response_schemas = [
             ResponseSchema(
                 name="수정_필요_정관",
-                description="반드시 정관 조항의 제목을 가져와야 한다.",
+                description="반드시 수정이 필요한 정관 조항의 제목을 가져와야 한다.",
             ),
             ResponseSchema(
                 name="참고_정관",
-                description="반드시 정관 조항의 제목을 가져와야 한다.",
+                description="반드시 수정 시 참고한 정관 조항의 제목을 가져와야 한다.",
             ),
             ResponseSchema(
                 name="수정_및_권고사항의_이유",

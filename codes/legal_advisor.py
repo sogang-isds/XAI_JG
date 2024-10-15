@@ -43,6 +43,8 @@ class LegalAdvisor:
         self.input_jg = load_json(input_file)
         self.jo_text_list = list(self.input_jg.values())
 
+        self.category_list = load_json("data/category_list.json")
+
         logger.info("Generating paragraph vectors...")
         self.paragraph_vectors = generate_paragraph_vectors(
             self.jo_text_list, self.vector_file
@@ -256,73 +258,12 @@ class LegalAdvisor:
         df["타 정관 조항"] = result_advice4
         df["총평"] = result_advice5
         df["적법 여부"] = result_advice6
-
-        ## 카테고리 리스트 생성
-        category_lists = [
-            [
-                "회사가 액면주식을 발행하는 경우 1주의 금액",
-                "회사의 설립시에 발행하는 주식의 총수",
-            ],
-            [
-                "이익배당",
-                "주식의 종류",
-                "사채권 전자등록",
-                "주식의 전자등록",
-                "이익의 처분방법",
-                "주식의 소각",
-            ],
-            [
-                "전환사채의 발행",
-                "종류주식을 발행하는 경우 주식전환에 관한 종류주식 발행",
-                "주식매수선택권의 부여",
-                "신주인수권부사채의 발행",
-                "이사회 결의에 의한 주식매수선택권 부여",
-                "종류주식을 발행하는 경우 우선배당에 관한 종류주식 발행",
-                "사채의 발행",
-            ],
-            ["이익의 처분방법", "이익배당", "배당금 지급 청구권의 소멸시효"],
-            [
-                "주주명부 및 주식 관련 절차",
-                "명의개서 관련 사항",
-                "사채권 전자등록",
-                "주식의 전자등록",
-                "전자주주명부의 작성",
-            ],
-            [
-                "의결권 불통일 행사",
-                "소집권자",
-                "의결권 행사에 관한 사항",
-                "총회의 회의록(의사록)",
-                "주주총회의 소집지",
-                "주주의 의결권",
-                "의결권의 대리행사",
-                "상호주에 대한 의결권 제한",
-                "주주총회의 결의방법",
-                "서면에 의한 주주의 의결권 행사",
-                "상장회사의 소수주주에 대한 주주총회 소집의 통지방법",
-                "주주총회의 의장에 관한 사항",
-                "주주총회의 소집 및 공고",
-            ],
-            [
-                "이사회의 소집 및 운영",
-                "사외 이사의 선임",
-                "의결권 행사에 관한 사항",
-                "이사의 임기",
-                "이사의 선임",
-                "이사의 책임 및 해임",
-                "이사회의 결의 방법 및 요건",
-                "이사회의 회의록(의사록)",
-                "이사의 감사 보고 의무",
-                "이사의 수",
-                "이사의 보수와 퇴직금",
-            ],
-        ]
-
         df["수정 및 권고사항"] = ""
         df["총평 2"] = ""
         df["최종 적법 여부"] = ""
+
         # 각 카테고리별로 리스트를 생성하고 함수를 호출하고, 결과를 바로 처리
-        for i, stock_category_list in enumerate(category_lists):
+        for i, stock_category_list in enumerate(self.category_list):
             sen = ""
             for idx, category in enumerate(df["카테고리"]):
                 tmp = category.split("#")
@@ -374,9 +315,7 @@ class LegalAdvisor:
                                 + df.at[참고_정관_row, "총평"]
                             )
 
-                            res_advisor = LawAdvisorLLM(model_name="gpt-4o")
-
-                            result = res_advisor.generate_final_advice(
+                            result = self.law_llm.generate_final_advice(
                                 jg=jg, jg_2=jg_2, revision=수정_이유
                             )
 

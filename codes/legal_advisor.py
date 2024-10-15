@@ -1,5 +1,6 @@
 import re
 import os
+import concurrent
 import pandas as pd
 
 from codes.llm import LawAdvisorLLM, generate_category_text, generate_paragraph_vectors
@@ -65,21 +66,61 @@ class LegalAdvisor:
             self.rewritting_results = []
             self.junyong_bool = []
             self.junyong = []
-            for jo in self.jo_text_list:
+
+            def parallel_rewrite_junyong(jo_list):
+                results = [None] * len(jo_list)
+
+                with concurrent.futures.ThreadPoolExecutor() as executor:
+                    # 입력 리스트와 인덱스를 함께 전달
+                    futures = {
+                        executor.submit(rewrite_junyong, jo): i
+                        for i, jo in enumerate(jo_list)
+                    }
+
+                    for future in concurrent.futures.as_completed(futures):
+                        index = futures[future]
+                        results[index] = future.result()  # 입력 순서대로 결과 저장
+
+                return results
+
+            def rewrite_junyong(jo):
                 if "준용" in jo:
                     rewritting_result, junyong_jo = self.rewritting_junyong(jo)
-                    self.rewritting_results.append(rewritting_result)
-                    self.junyong_bool.append(True)
-                    self.junyong.append(junyong_jo)
+
+                    output_dict = {
+                        "rewritting_result": rewritting_result,  # 재작성 결과
+                        "junyong_bool": True,  # 준용 여부
+                        "junyong_jo": junyong_jo,  # 준용한 정관 조항
+                    }
                 else:
-                    self.rewritting_results.append(jo)
-                    self.junyong_bool.append(False)
-                    self.junyong.append("")
+                    output_dict = {
+                        "rewritting_result": jo,  # 재작성 결과
+                        "junyong_bool": False,  # 준용 여부
+                        "junyong_jo": "",  # 준용한 정관 조항
+                    }
+
+                return output_dict
+
+            do_parallel = True
+            if do_parallel:
+                rewrite_outputs = parallel_rewrite_junyong(self.jo_text_list)
+            else:
+                rewrite_outputs = []
+                for jo in self.jo_text_list:
+                    rewrite_outputs.append(rewrite_junyong(jo))
+
+            # 준용한 조항을 재작성한 결과를 리스트로 저장
+            self.rewritting_results = [
+                item["rewritting_result"] for item in rewrite_outputs
+            ]
+            self.junyong_bool = [item["junyong_bool"] for item in rewrite_outputs]
+            self.junyong = [item["junyong_jo"] for item in rewrite_outputs]
 
             # 조 이름의 앞부분이 번호 제거된 텍스트 리스트
             self.filtered_jo_text_list = filter_jo_text(self.rewritting_results)
 
             df, abs_result = self.generate_advice()
+            self.df_cache = df
 
             df.to_csv(self.cache_file, index=False)
             self.abs_result = abs_result

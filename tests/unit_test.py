@@ -1,5 +1,7 @@
 import os
 import unittest
+from codes.legal_advisor import LegalAdvisor
+from config import GPT_MODEL
 from logger import logger
 
 from common import APP_ROOT
@@ -39,7 +41,7 @@ class TestUnit(unittest.TestCase):
         """
         파싱 결과가 수동으로 변환한 json 데이터와 갯수가 동일한지 비교하는 테스트 케이스
         """
-        
+
         data_dir = os.path.join(APP_ROOT, "data/company")
         file_dir = os.path.join(APP_ROOT, "data/raw_text")
         out_dir = os.path.join(APP_ROOT, "tmp/test")
@@ -72,3 +74,34 @@ class TestUnit(unittest.TestCase):
         data_len = len(data)
 
         self.assertEqual(data_len, len(paragraph_dict))
+
+    def test_analyze_jeongguan(self):
+        """
+        정관 텍스트 파싱 및 분석 테스트 케이스
+        """
+
+        file_dir = os.path.join(APP_ROOT, "data/raw_text")
+        out_dir = os.path.join(APP_ROOT, "tmp/test")
+        os.makedirs(out_dir, exist_ok=True)
+
+        normal_files = ["1.txt"]
+
+        file = normal_files[0]
+        filename = os.path.splitext(file)[0]
+
+        file_path = os.path.join(file_dir, file)
+
+        splitter = JeongguanSplitterText(file_path, verbose=True)
+        paragraphs, _ = splitter.get_paragraphs()
+
+        # make list to key value pair
+        paragraph_dict = {str(i): p for i, p in enumerate(paragraphs)}
+        out_file = os.path.join(out_dir, f"{filename}_list_jo.json")
+        save_to_json(paragraph_dict, out_file)
+
+        cache_dir = os.path.join(APP_ROOT, "data_cache")
+
+        advisor = LegalAdvisor(out_file, cache_dir=cache_dir, gpt_model=GPT_MODEL)
+
+        result = advisor.display_results(0)
+        print(result)

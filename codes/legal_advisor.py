@@ -40,16 +40,34 @@ class LegalAdvisor:
         self.vector_file = os.path.join(self.cache_dir, "paragraph_embedding.pkl")
         self.abs_file = os.path.join(self.cache_dir, "abs_result.json")
 
+        #
+        # 데이터 로드
+        #
         self.input_jg = load_json(input_file)
         self.jo_text_list = list(self.input_jg.values())
 
         self.category_list = load_json("data/category_list.json")
 
+        jg_sb_dict, ref_sb, rewritten_jg, sb_law = DataLoader.load_data()
+        self.jg_sb_dict = jg_sb_dict
+        self.ref_sb = ref_sb
+        self.rewritten_jg = rewritten_jg
+        self.sb_law = sb_law
+
+        self.corpus_list = self.rewritten_jg["generated 조항"].to_list()
+        self.category_list = self.rewritten_jg["Details"].to_list()
+
+        #
+        # 데이터 전처리
+        #
         logger.info("Generating paragraph vectors...")
         self.paragraph_vectors = generate_paragraph_vectors(
             self.jo_text_list, self.vector_file
         )
 
+        #
+        # 준용 조항 재작성 및 변호사 조언 생성
+        #
         logger.info("Generating advice...")
         if os.path.exists(self.cache_file):
             logger.info(f"Cache file exists. Loading {self.cache_file}")
@@ -123,6 +141,9 @@ class LegalAdvisor:
             # 조 이름의 앞부분이 번호 제거된 텍스트 리스트
             self.filtered_jo_text_list = filter_jo_text(self.rewritting_results)
 
+            # 재작성된 정관을 이용하여 카테고리 검색
+            self.searched_category_list = self.search_category_rewritten_jg()
+
             df, abs_result = self.generate_advice()
             self.df_cache = df
 
@@ -168,34 +189,28 @@ class LegalAdvisor:
 
         return rewritting_result, junyong_target
 
-    def search_category_rewritten_jg(self, corpus_list, text_list, category_list):
+    def search_category_rewritten_jg(self):
         """
         카테고리 텍스트를 입력받아 재작성된 정관에서 해당 카테고리에 해당하는 조항을 찾는 함수
         """
         searched_index_list = getting_bm25_with_cosine_sim(
-            corpus_list, text_list, self.paragraph_vectors, self.doc_vectors
+            self.corpus_list,
+            self.filtered_jo_text_list,
+            self.paragraph_vectors,
+            self.doc_vectors,
         )
 
         searched_category_list = []  # 검색된 카테고리명 리스트
         for top_list in searched_index_list:
             category_name_list = []
             for idx in list(top_list):
-                category_name_list.append(category_list[idx])
+                category_name_list.append(self.category_list[idx])
 
             searched_category_list.append(category_name_list)
 
         return searched_category_list
 
     def generate_advice(self):
-        (jg_sb_dict, ref_sb, rewritten_jg, sb_law) = DataLoader.load_data()
-
-        corpus = rewritten_jg["generated 조항"].to_list()
-        category_list = rewritten_jg["Details"].to_list()
-
-        searched_category_list = self.search_category_rewritten_jg(
-            corpus, self.filtered_jo_text_list, category_list
-        )
-
         result_category_list = []
         sb_list = []
         sb_content_list = []
@@ -207,7 +222,11 @@ class LegalAdvisor:
         result_advice6 = []
 
         for idx, (jo_text, category_name_list, junyong_bool) in enumerate(
-            zip(self.filtered_jo_text_list, searched_category_list, self.junyong_bool)
+            zip(
+                self.filtered_jo_text_list,
+                self.searched_category_list,
+                self.junyong_bool,
+            )
         ):
             category_text = generate_category_text(category_name_list)
             category_result = self.law_llm.generate_category_label(
@@ -217,12 +236,12 @@ class LegalAdvisor:
             result_category_list.append(category_result)
 
             if junyong_bool:
-                sb_numbers = get_sb_numbers(category_result, jg_sb_dict)
+                sb_numbers = get_sb_numbers(category_result, self.jg_sb_dict)
             else:
-                sb_numbers = get_sb_numbers_base(category_result, jg_sb_dict)
+                sb_numbers = get_sb_numbers_base(category_result, self.jg_sb_dict)
 
             ref_sb_dict = {}
-            for line in ref_sb:
+            for line in self.ref_sb:
                 match = re.match(r"(제\d+조의?\d*)", line)
                 if match:
                     ref_sb_dict[match.group(1)] = line
@@ -231,7 +250,7 @@ class LegalAdvisor:
             sb_list.append(sb)
 
             sb_content = find_law_content(
-                map_law_to_sb_dict(extract_clause_number(sb)), sb_law
+                map_law_to_sb_dict(extract_clause_number(sb)), self.sb_law
             )
             sb_content_list.append(sb_content)
 

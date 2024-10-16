@@ -295,7 +295,10 @@ def extract_article_numbers(text):
     """
     입력값이 문자열인지 확인하고, 아니면 빈 문자열 반환
     """
-    results = re.findall(r"제\s*\d+\s*조(?:의\d*)?", text)
+    try:
+        results = re.findall(r"제\s*\d+\s*조(?:의\d*)?", text)
+    except TypeError:
+        return ""
 
     try:
         return results[0].strip()

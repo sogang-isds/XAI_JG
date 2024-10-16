@@ -6,7 +6,6 @@ import pandas as pd
 from codes.llm import LawAdvisorLLM, generate_category_text, generate_paragraph_vectors
 from logger import logger
 from utils.utils import load_json, save_to_json
-from codes.graph import LangGraph
 from .jb_import_file import *
 from .jb_use_files import *
 import pickle
@@ -32,8 +31,7 @@ class LegalAdvisor:
         self.law_llm = LawAdvisorLLM(model_name=gpt_model)
 
         # 캐시 디렉토리 생성
-        filename = os.path.basename(input_file)
-        self.cache_dir = os.path.join(cache_dir, filename)
+        self.cache_dir = cache_dir
         os.makedirs(self.cache_dir, exist_ok=True)
 
         self.cache_file = os.path.join(self.cache_dir, f"cache_result.csv")
@@ -371,18 +369,22 @@ class LegalAdvisor:
                 continue
 
             for item in advices_list:
-                if item.get("수정_및_권고사항의_이유") == "수정사항이 없습니다.":
+                if item.get("reason") == "수정사항이 없습니다.":
                     continue
 
-                수정_정관_제목 = item.get("수정_필요_정관")
-                참고_정관_제목 = item.get("참고_정관")
-                수정_이유 = item.get("수정_및_권고사항의_이유")
+                수정_정관_제목 = item.get("to_modify_title")
+                참고_정관_제목 = item.get("reference_title")
+                수정_이유 = item.get("reason")
                 print(수정_정관_제목)
 
                 수정_정관_제목 = extract_article_numbers(수정_정관_제목)
                 참고_정관_제목 = extract_article_numbers(참고_정관_제목)
                 print(수정_정관_제목)
 
+                if len(수정_정관_제목) == 0 or len(참고_정관_제목) == 0:
+                    logger.warning(f"수정 또는 참고 정관을 찾을 수 없습니다 - to_modify_title: {수정_정관_제목}, reference_title: {참고_정관_제목}")
+                    continue
+                
                 수정_정관_row = find_matching_index(df, 수정_정관_제목)
                 참고_정관_row = find_matching_index(df, 참고_정관_제목)
 
@@ -441,3 +443,29 @@ class LegalAdvisor:
         jus = self.df_cache["적법 여부"][idx]
 
         return (jo_text, law_text, law_text_2, advice_text, self.abs_result, jus)
+
+    def get_results(self):
+        """
+        모든 결과를 반환하는 메소드
+        """
+        output_list = []
+
+        for idx, row in self.df_cache.iterrows():
+            jo_text = row["입력 정관"]
+            law_text = row["관련 상법"]
+            law_text_2 = row["관련 상법시행령"]
+            advice_text = row["총평"]
+            jus = row["적법 여부"]
+
+            output_dict = {
+                "paragraph": jo_text,
+                "related_law": law_text,
+                "related_law2": law_text_2,
+                "legal_advice": advice_text,
+                "legality": jus,
+            }
+            output_list.append(output_dict)
+
+        result_dict = {"rel_results": output_list, "abs_results": self.abs_result}
+
+        return result_dict

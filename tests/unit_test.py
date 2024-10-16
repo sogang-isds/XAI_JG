@@ -103,5 +103,4 @@ class TestUnit(unittest.TestCase):
 
         advisor = LegalAdvisor(out_file, cache_dir=cache_dir, gpt_model=GPT_MODEL)
 
-        result = advisor.display_results(0)
-        print(result)
+        print(advisor.get_results())

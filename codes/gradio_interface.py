@@ -61,8 +61,12 @@ class GradioInterface:
 
     def update_indices(self, selected_id):
         input_file = os.path.join(APP_ROOT, f"data/company/{selected_id}_list_jo.json")
+        
+        filename = os.path.basename(input_file)
+        cache_dir = os.path.join(self.cache_dir, filename)
+        
         self.advisor = LegalAdvisor(
-            input_file, cache_dir=self.cache_dir, gpt_model=GPT_MODEL
+            input_file, cache_dir=cache_dir, gpt_model=GPT_MODEL
         )
         indices = self.advisor.get_jo_indices()
         return gr.update(choices=indices), "데이터가 성공적으로 캐싱되었습니다."

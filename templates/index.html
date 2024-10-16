@@ -1,0 +1,264 @@
+{% extends "base.html" %}
+{% block title %}
+Law XAI - Demo
+{% endblock %}
+
+{% block extra_head_after %}
+<style>
+    #document {
+        border: 1px solid var(--bs-border-color);
+        border-radius: var(--bs-border-radius);
+    }
+
+    .scrollspy-example {
+        height: 400px;
+        overflow: auto;
+    }
+
+    .debug {
+        color: gray;
+    }
+</style>
+<script type="text/javascript">
+    function nl2br(str) {
+        try {
+            return str.replace(/\n/g, "<br />");
+        } catch (e) {
+            console.log(e.stack);
+            console.log('input text: ' + str);
+        }
+    }
+
+    function needcheck2str(need_check) {
+        if (need_check === 'yes') {
+            return '확인필요';
+        } else if (need_check === 'caution') {
+            return '주의요망';
+        } else if (need_check === 'no') {
+            return '문제없음';
+        } else {
+            return 'N/A';
+        }
+    }
+
+    function isSatisfied2str(is_satisfied) {
+        if (is_satisfied === '0') {
+            return '불만족';
+        } else if (is_satisfied === '1') {
+            return '확인필요';
+        } else if (is_satisfied === '2') {
+            return '만족';
+        } else {
+            return 'N/A';
+        }
+    }
+
+    $(document).ready(function () {
+        console.log('ready');
+
+        function form_xai_post(response) {
+            let code = response.code;
+            if (code !== 200) {
+                alert('Error: ' + response.msg);
+                return
+            }
+            let data = response.data;
+            console.log(data);
+
+            let uid = data.uid;
+            $('#uid').val(uid);
+
+            let document = data.document;
+
+            // loop document
+            let document_keys = Object.keys(document);
+            let document_len = document_keys.length;
+            for (let i = 0; i < document_len; i++) {
+                let paragraph = document[i];
+
+                let score = paragraph["score"];
+
+                // get element by id
+                let list_example = $('#list-example');
+
+                // create list item
+                let list_item = $('<a>').addClass('list-group-item list-group-item-action')
+                    .attr('href', '#list-item-' + i)
+                    .text(paragraph["title"]);
+                list_example.append(list_item);
+
+                // create content
+                let content = $('#list-content');
+
+                // 장 제목 출력
+                let content_title = $('<h4>').attr('id', 'list-item-' + i).text(paragraph["title"]);
+                content.append(content_title);
+
+                // 조 내용 출력
+                let sub_chapters = paragraph["content"]
+
+                for (let j = 0; j < sub_chapters.length; j++) {
+                    let sub_paragraph = sub_chapters[j];
+                    let sub_content_paragraph = $('<p>').attr('class', 'p-3').html(nl2br(sub_paragraph["content"]));
+                    content.append(sub_content_paragraph);
+                }
+            }
+            // refresh non-visible scrollspy
+            $('[data-bs-spy="scroll"]').each(function () {
+                var $spy = $(this).scrollspy('refresh');
+            });
+        }
+
+        let form_xai = $('#form_xai');
+        form_xai.submit(function (e) {
+            e.preventDefault();
+            // Add file data to form
+            // var formData = new FormData();
+            // formData.append('file', $('input[type=file]')[0].files[0]);
+
+            // get submit button value
+            var submitValue = $(this).find('button[type=submit]:focus').val();
+
+            // get all form data
+            var formData = new FormData(this);
+            formData.append('mode', submitValue);
+
+            $.ajax({
+                url: this.action,
+                type: 'POST',
+                data: formData,
+                processData: false, // jQuery가 데이터를 처리하지 않도록 설정
+                contentType: false, // 기본 컨텐트 타입을 사용하지 않도록 설정
+                success: function (response) {
+                    form_xai_post(response);
+                }
+            });
+        });
+
+        function form_result_post(response) {
+            let code = response.code;
+            if (code !== 200) {
+                alert('Error: ' + response.msg);
+                return
+            }
+            let data = response.data;
+            console.log(data);
+
+            $('#json').text(JSON.stringify(data, null, 2));
+
+        }
+
+        let form_result = $('#form_result');
+        form_result.submit(function (e) {
+            e.preventDefault();
+
+            // check uid value
+            let uid = $('#uid').val();
+            if (uid === '') {
+                alert('문서 번호를 입력해주세요.');
+                return
+            }
+
+            $.ajax({
+                url: this.action,
+                data: $(this).serialize(),
+                type: 'GET',
+                success: function (response) {
+                    form_result_post(response);
+                }
+            });
+        });
+    });
+</script>
+{% endblock %}
+
+{% block content %}
+<div>
+    <h1 class="mt-3 fs-2">XAI 정관 분석 API 테스트</h1>
+    <div class="row mt-3">
+        <div class="col px-3">
+            <div class="mt-3" id="collapse_form">
+                <h3>정관 업로드</h3>
+                <form id="form_xai" class="mt-3" enctype="multipart/form-data"
+                      action="{{ url_for('xai.analyze') }}">
+                    <div class="mb-3 row">
+                        <label for="formFile" class="col-sm-3 col-form-label">정관파일(txt)</label>
+                        <div class="col-sm-9">
+                            <input class="form-control" type="file" id="formFile" name="file">
+                        </div>
+                    </div>
+                    <div class="mb-3 row">
+                        <label for="formFile" class="col-sm-3 col-form-label">모델</label>
+                        <div class="col-sm-9">
+                            <select class="form-select" aria-label="모델 선택" name="gpt_model">
+                                <option value="gpt-4o-mini">gpt-4o-mini</option>
+                                <option value="gpt-4o">gpt-4o</option>
+                                <option value="gpt-4-turbo">gpt-4-turbo</option>
+                                <option value="gpt-3.5-turbo">gpt-3.5-turbo</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <button class="btn btn-primary" type="submit">분석하기</button>
+                    {% if debug %}
+                    <button class="btn btn-light" type="submit" name="mode" value="test">테스트 분석</button>
+                    {% endif %}
+                </form>
+            </div>
+            <h3 class="mt-3">분석 결과</h3>
+            <div class="mt-3">
+                <div class="row">
+                    <div class="col">
+                        <form id="form_result" class="mt-3" action="{{ url_for('xai.get_result') }}">
+                            <div class="mb-3 row">
+                                <label for="uid" class="col-sm-3 col-form-label">문서 번호</label>
+                                <div class="col-sm-9">
+                                    <input class="form-control" type="text" id="uid" name="uid"
+                                           value="202404160851083392">
+                                </div>
+                            </div>
+                            <div>
+                                <h4 class="mt-3">정관 파싱 결과</h4>
+                                <div id="document" class="row">
+                                    <div class="col-2 mt-3">
+                                        <div id="list-example" class="list-group">
+                                            <!--                                             <a class="list-group-item list-group-item-action" href="#list-item-1">Item 1</a>-->
+                                        </div>
+                                    </div>
+
+                                    <div class="col-10 mt-3">
+                                        <div id="list-content" data-bs-spy="scroll" data-bs-target="#navbar-example"
+                                             data-bs-smooth-scroll="true" class="scrollspy-example" tabindex="0">
+                                            <!--                                            <h4 id="list-item-1">Item 1</h4>-->
+                                            <!--                                            <p>...</p>-->
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                            <button class="btn btn-primary mt-3" type="submit">결과보기</button>
+                        </form>
+                    </div>
+                </div>
+                <div class="row">
+                    <div class="col">
+                        <h4 class="mt-3">분석 결과<span id="checklist"></span></h4>
+                        <div class="row mt-3">
+                            <div class="col">
+                                <div class="card">
+                                    <div class="card-header bg-primary text-white">
+                                        JSON Data
+                                    </div>
+                                    <div class="card-body">
+                                        <pre id="json" class="mb-0 bg-light p-3 rounded"
+                                             style="max-height: 600px; overflow-y: auto;text-wrap: wrap;">결과 보기를 클릭하시면 JSON 응답 결과가 출력됩니다.</pre>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

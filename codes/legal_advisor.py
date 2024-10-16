@@ -355,52 +355,57 @@ class LegalAdvisor:
                 if set(tmp) <= set(stock_category_list):
                     sen += f"정관 조항 : {df['입력 정관'][idx]}\n변호사 조언 : {df['총평'][idx]}\n\n"
 
-            if sen.strip():
-                res = self.law_llm.generate_categorical_advice(sen, "", "")
+            sen = sen.strip()
+            if len(sen) == 0:
+                logger.warning(
+                    f"카테고리 {stock_category_list}에 해당하는 조항이 없습니다."
+                )
+                continue
 
-                advices_list = res.get("Advices", [])
+            # 카테고리별로 조항을 묶어서 변호사 조언을 생성
+            res = self.law_llm.generate_categorical_advice(sen, "", "")
+            advices_list = res.get("Advices", [])
 
-                if isinstance(advices_list, list):
+            if not isinstance(advices_list, list):
+                logger.warning(f"데이터 형식이 list가 아님: {advices_list}")
+                continue
 
-                    for item in advices_list:
-                        if (
-                            item.get("수정_및_권고사항의_이유")
-                            == "수정사항이 없습니다."
-                        ):
-                            continue
+            for item in advices_list:
+                if item.get("수정_및_권고사항의_이유") == "수정사항이 없습니다.":
+                    continue
 
-                        수정_정관_제목 = item.get("수정_필요_정관")
-                        참고_정관_제목 = item.get("참고_정관")
-                        수정_이유 = item.get("수정_및_권고사항의_이유")
-                        print(수정_정관_제목)
+                수정_정관_제목 = item.get("수정_필요_정관")
+                참고_정관_제목 = item.get("참고_정관")
+                수정_이유 = item.get("수정_및_권고사항의_이유")
+                print(수정_정관_제목)
 
-                        수정_정관_제목 = extract_article_numbers(수정_정관_제목)
-                        참고_정관_제목 = extract_article_numbers(참고_정관_제목)
-                        print(수정_정관_제목)
+                수정_정관_제목 = extract_article_numbers(수정_정관_제목)
+                참고_정관_제목 = extract_article_numbers(참고_정관_제목)
+                print(수정_정관_제목)
 
-                        수정_정관_row = find_matching_index(df, 수정_정관_제목)
-                        참고_정관_row = find_matching_index(df, 참고_정관_제목)
+                수정_정관_row = find_matching_index(df, 수정_정관_제목)
+                참고_정관_row = find_matching_index(df, 참고_정관_제목)
 
-                        df.at[수정_정관_row, "수정 및 권고사항"] = 수정_이유
+                df.at[수정_정관_row, "수정 및 권고사항"] = 수정_이유
 
-                        if 수정_정관_row is not None and 참고_정관_row is not None:
-                            jg = f"{df.at[수정_정관_row, '입력 정관']}\n{df.at[수정_정관_row, '총평']}"
-                            jg_2 = f"{df.at[참고_정관_row, '입력 정관']}\n{df.at[참고_정관_row, '총평']}"
+                if 수정_정관_row is None or 참고_정관_row is None:
+                    logger.warning(
+                        f"수정 또는 참고 정관을 찾을 수 없습니다: {수정_정관_제목}, {참고_정관_제목}"
+                    )
+                    continue
 
-                            result = self.law_llm.generate_final_advice(
-                                jg=jg, jg_2=jg_2, revision=수정_이유
-                            )
+                jg = f"{df.at[수정_정관_row, '입력 정관']}\n{df.at[수정_정관_row, '총평']}"
+                jg_2 = f"{df.at[참고_정관_row, '입력 정관']}\n{df.at[참고_정관_row, '총평']}"
 
-                            print(result)
-                            if isinstance(result, dict) and "총평 2" in result:
-                                df.at[수정_정관_row, "총평"] = result["총평 2"]
-                                df.at[수정_정관_row, "적법 여부"] = result[
-                                    "최종 적법 여부"
-                                ]
-                        else:
-                            print(
-                                f"수정 또는 참고 정관을 찾을 수 없습니다: {수정_정관_제목}, {참고_정관_제목}"
-                            )
+                result = self.law_llm.generate_final_advice(
+                    jg=jg, jg_2=jg_2, revision=수정_이유
+                )
+
+                if isinstance(result, dict) and "총평 2" in result:
+                    df.at[수정_정관_row, "총평"] = result["총평 2"]
+                    df.at[수정_정관_row, "적법 여부"] = result["최종 적법 여부"]
+                else:
+                    logger.warning(f"최종 총평이 없습니다: {result}")
 
         ### 절대적 기재사항 조언 파트 ###
         abs_cate_list = [

@@ -398,9 +398,9 @@ class LawAdvisorLLM:
         current_method_name = inspect.currentframe().f_code.co_name
 
         class Advice(BaseModel):
-            수정_필요_정관: str = Field(description="정관 조항의 제목")
-            참고_정관: str = Field(description="정관 조항의 제목")
-            수정_및_권고사항의_이유: str = Field(description="이유")
+            to_modify_title: str = Field(description="수정이 필요한 정관 조항의 제목")
+            reference_title: str = Field(description="참고 정관 조항의 제목")
+            reason: str = Field(description="이유")
 
         class Advices(BaseModel):
             Advices: List[Advice] = Field(description="list of advice")
@@ -427,9 +427,9 @@ class LawAdvisorLLM:
         except Exception as e:
             # 예외가 발생했을 때 예외 처리
             result = {
-                "수정_필요_정관": " ",
-                "참고_정관": " ",
-                "수정_및_권고사항의_이유": "수정사항이 없습니다.",
+                "to_modify_title": " ",
+                "reference_title": " ",
+                "reason": "수정사항이 없습니다.",
             }
 
         logger.debug(f"{current_class_name}.{current_method_name} - result: {result}")

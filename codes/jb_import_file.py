@@ -304,6 +304,9 @@ def extract_article_numbers(text):
 
 
 def find_matching_index(df, title):
+    """
+    데이터프레임에서 특정 제목과 일치하는 행의 인덱스를 찾는 함수
+    """
     for idx, row in df.iterrows():
         input_title = extract_article_numbers(row["입력 정관"])
         input_title = input_title.strip()

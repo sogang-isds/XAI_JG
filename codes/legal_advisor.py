@@ -343,20 +343,20 @@ class LegalAdvisor:
         df["적법 여부"] = result_advice6
         df["수정 및 권고사항"] = ""
         df["총평 2"] = ""
-        df["최종 적법 여부"] = ""
 
+        logger.info("Generating final advice...")
         # 각 카테고리별로 리스트를 생성하고 함수를 호출하고, 결과를 바로 처리
         for i, stock_category_list in enumerate(self.category_group_list):
             sen = ""
             for idx, category in enumerate(df["카테고리"]):
                 tmp = category.split("#")[:1]  # list 형태
 
+                # stock_category_list가 tmp를 포함하는지 체크
                 if set(tmp) <= set(stock_category_list):
                     sen += f"정관 조항 : {df['입력 정관'][idx]}\n변호사 조언 : {df['총평'][idx]}\n\n"
 
             if sen.strip():
-                res = self.law_llm.generate_relative_advice_1(sen, "", "")
-                print(res)
+                res = self.law_llm.generate_categorical_advice(sen, "", "")
 
                 advices_list = res.get("Advices", [])
 
@@ -384,16 +384,8 @@ class LegalAdvisor:
                         df.at[수정_정관_row, "수정 및 권고사항"] = 수정_이유
 
                         if 수정_정관_row is not None and 참고_정관_row is not None:
-                            jg = (
-                                df.at[수정_정관_row, "입력 정관"]
-                                + "\n"
-                                + df.at[수정_정관_row, "총평"]
-                            )
-                            jg_2 = (
-                                df.at[참고_정관_row, "입력 정관"]
-                                + "\n"
-                                + df.at[참고_정관_row, "총평"]
-                            )
+                            jg = f"{df.at[수정_정관_row, '입력 정관']}\n{df.at[수정_정관_row, '총평']}"
+                            jg_2 = f"{df.at[참고_정관_row, '입력 정관']}\n{df.at[참고_정관_row, '총평']}"
 
                             result = self.law_llm.generate_final_advice(
                                 jg=jg, jg_2=jg_2, revision=수정_이유
@@ -409,8 +401,6 @@ class LegalAdvisor:
                             print(
                                 f"수정 또는 참고 정관을 찾을 수 없습니다: {수정_정관_제목}, {참고_정관_제목}"
                             )
-
-        df = df.drop(columns=["최종 적법 여부"])
 
         ### 절대적 기재사항 조언 파트 ###
         abs_cate_list = [

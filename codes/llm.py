@@ -148,9 +148,9 @@ REWRITE_JUNYONG_PROMPT = """
 #####
 {format_instructions}
 """
-### 변호사 조언 수정사항 제안 (카테고리 리스트 + 정관)
 
-GENERATE_REL_ADVICE_PROMPT_1 = """
+### 변호사 조언 수정사항 제안 (카테고리 리스트 + 정관)
+CATEGORICAL_ADVICE_PROMPT = """
 #사용자 정관 조항 및 변호사 조언#
 {jg}
 
@@ -189,8 +189,6 @@ GENERATE_REV_ADVICE_PROMPT = """
 수정사항에 대해 다시 언급해서는 절대 안 되며, 반드시 **삭제 혹은 수정 후의 내용만을** 바탕으로 간결하게 작성하라.
 변호사 조언을 논리적 일관성을 유지하면서 자연스럽게 수정해야한다. 
 현재 조항이 법적으로 적법하다면, "따라서 현재 정관은 적법합니다."라는 문구를 포함시켜라.
-
-위의 요구사항을 모두 만족하는 JSON 형식으로 #RESPONSE FORMAT#에 맞게 친절하게 답하라.
 
 {format_instructions}
 """
@@ -391,28 +389,13 @@ class LawAdvisorLLM:
 
         return result
 
-    ### 변호사 수정 사항 제안
-    def generate_relative_advice_1(self, jg, sb, sb_tmp):
+    def generate_categorical_advice(self, jg, sb, sb_tmp):
         """
-        변호사 수정 사항 제안
+        함께 고려해야하는 카테고리의 조항들을 모아서 상호 문제 여부를 검토한 변호사 수정 사항 제안
         """
         # 로깅을 위한 정보
         current_class_name = self.__class__.__name__
         current_method_name = inspect.currentframe().f_code.co_name
-        response_schemas = [
-            ResponseSchema(
-                name="수정_필요_정관",
-                description="반드시 정관 조항의 제목을 가져와야 한다.",
-            ),
-            ResponseSchema(
-                name="참고_정관",
-                description="반드시 정관 조항의 제목을 가져와야 한다.",
-            ),
-            ResponseSchema(
-                name="수정_및_권고사항의_이유",
-                description="반드시 이유를 함께 작성해야 한다.",
-            ),
-        ]
 
         class Advice(BaseModel):
             수정_필요_정관: str = Field(description="정관 조항의 제목")
@@ -426,7 +409,7 @@ class LawAdvisorLLM:
         format_instructions = output_parser.get_format_instructions()
 
         prompt = ChatPromptTemplate.from_template(
-            GENERATE_REL_ADVICE_PROMPT_1,
+            CATEGORICAL_ADVICE_PROMPT,
             partial_variables={"format_instructions": format_instructions},
         )
 

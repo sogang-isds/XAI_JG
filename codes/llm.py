@@ -46,6 +46,7 @@ def generate_paragraph_vectors(text_list: list, vector_file: str):
         np.array: paragraph vectors
     """
     if os.path.exists(vector_file):
+        logger.info(f"Loading paragraph vectors from {vector_file}")
         paragraph_vectors = pickle.load(open(vector_file, "rb"))
         return np.array(paragraph_vectors)
 
@@ -59,10 +60,13 @@ def generate_paragraph_vectors(text_list: list, vector_file: str):
     return np.array(paragraph_vectors)
 
 
-def generate_category_text(rewritten_jg, category_list):
+def generate_category_text(category_list):
+    """
+    LLM의 입력으로 사용할 카테고리 텍스트 생성
+    """
     category_text = ""
     for category in category_list:
-        category_text += f"* {rewritten_jg[rewritten_jg['generated 조항'] == category]['Details'].item()}\n"
+        category_text += f"* {category}\n"
     category_text += "* 관련 조항 없음"
     return category_text
 
@@ -144,9 +148,9 @@ REWRITE_JUNYONG_PROMPT = """
 #####
 {format_instructions}
 """
-### 변호사 조언 수정사항 제안 (카테고리 리스트 + 정관)
 
-GENERATE_REL_ADVICE_PROMPT_1 = """
+### 변호사 조언 수정사항 제안 (카테고리 리스트 + 정관)
+CATEGORICAL_ADVICE_PROMPT = """
 #사용자 정관 조항 및 변호사 조언#
 {jg}
 
@@ -185,8 +189,6 @@ GENERATE_REV_ADVICE_PROMPT = """
 수정사항에 대해 다시 언급해서는 절대 안 되며, 반드시 **삭제 혹은 수정 후의 내용만을** 바탕으로 간결하게 작성하라.
 변호사 조언을 논리적 일관성을 유지하면서 자연스럽게 수정해야한다. 
 현재 조항이 법적으로 적법하다면, "따라서 현재 정관은 적법합니다."라는 문구를 포함시켜라.
-
-위의 요구사항을 모두 만족하는 JSON 형식으로 #RESPONSE FORMAT#에 맞게 친절하게 답하라.
 
 {format_instructions}
 """
@@ -242,9 +244,7 @@ class LawAdvisorLLM:
         current_method_name = inspect.currentframe().f_code.co_name
 
         response_schemas = [
-            ResponseSchema(
-                name="적법성", description="이유를 적어야 한다."
-            ),
+            ResponseSchema(name="적법성", description="이유를 적어야 한다."),
             ResponseSchema(
                 name="정관과 법령의 비교",
                 description="사용자 질문에 답하기 위해 사용된 '관련 상법' 또는 '관련 상법시행령' 이어야 한다.",
@@ -254,13 +254,16 @@ class LawAdvisorLLM:
                 description="TRUE, FALSE 중에서만 답해야 한다.",
             ),
             ResponseSchema(
-                name="타 정관 조항", description="정관에서 언급한 다른 조항 번호를 '조' 단위까지만 기입하고, 없을 경우 '없음'이라고 적어야 한다."
+                name="타 정관 조항",
+                description="정관에서 언급한 다른 조항 번호를 '조' 단위까지만 기입하고, 없을 경우 '없음'이라고 적어야 한다.",
             ),
             ResponseSchema(
-                name="총평", description="정관과 법령을 보고 변호사 조언을 작성해야 하며, 반드시 '-입니다.'체로 작성해야 한다."
+                name="총평",
+                description="정관과 법령을 보고 변호사 조언을 작성해야 하며, 반드시 '-입니다.'체로 작성해야 한다.",
             ),
             ResponseSchema(
-                name="적법 여부", description="총평을 보고 주어진 정관이 적법할 경우 '적법', 적법하지 않을 경우 '부적법', 법에 저촉되진 않으나 변호사의 확인이 필요하다고 판단할 경우 '확인 필요'라고 답해야 한다."
+                name="적법 여부",
+                description="총평을 보고 주어진 정관이 적법할 경우 '적법', 적법하지 않을 경우 '부적법', 법에 저촉되진 않으나 변호사의 확인이 필요하다고 판단할 경우 '확인 필요'라고 답해야 한다.",
             ),
         ]
         output_parser = StructuredOutputParser.from_response_schemas(response_schemas)
@@ -386,42 +389,27 @@ class LawAdvisorLLM:
 
         return result
 
-    ### 변호사 수정 사항 제안
-    def generate_relative_advice_1(self, jg, sb, sb_tmp):
+    def generate_categorical_advice(self, jg, sb, sb_tmp):
         """
-        변호사 수정 사항 제안
+        함께 고려해야하는 카테고리의 조항들을 모아서 상호 문제 여부를 검토한 변호사 수정 사항 제안
         """
         # 로깅을 위한 정보
         current_class_name = self.__class__.__name__
         current_method_name = inspect.currentframe().f_code.co_name
-        response_schemas = [
-            ResponseSchema(
-                name="수정_필요_정관",
-                description="반드시 정관 조항의 제목을 가져와야 한다.",
-            ),
-            ResponseSchema(
-                name="참고_정관",
-                description="반드시 정관 조항의 제목을 가져와야 한다.",
-            ),
-            ResponseSchema(
-                name="수정_및_권고사항의_이유",
-                description="반드시 이유를 함께 작성해야 한다.",
-            )
-        ]
-        
+
         class Advice(BaseModel):
-            수정_필요_정관: str = Field(description="정관 조항의 제목")
-            참고_정관: str = Field(description="정관 조항의 제목")
-            수정_및_권고사항의_이유: str = Field(description="이유")
+            to_modify_title: str = Field(description="수정이 필요한 정관 조항의 제목")
+            reference_title: str = Field(description="참고 정관 조항의 제목")
+            reason: str = Field(description="이유")
 
         class Advices(BaseModel):
             Advices: List[Advice] = Field(description="list of advice")
-            
+
         output_parser = JsonOutputParser(pydantic_object=Advices)
         format_instructions = output_parser.get_format_instructions()
 
         prompt = ChatPromptTemplate.from_template(
-            GENERATE_REL_ADVICE_PROMPT_1,
+            CATEGORICAL_ADVICE_PROMPT,
             partial_variables={"format_instructions": format_instructions},
         )
 
@@ -438,12 +426,15 @@ class LawAdvisorLLM:
             result = chain.invoke({"jg": jg, "sb": sb, "sb_tmp": sb_tmp})
         except Exception as e:
             # 예외가 발생했을 때 예외 처리
-            result = {'수정_필요_정관': ' ', '참고_정관': ' ', '수정_및_권고사항의_이유': '수정사항이 없습니다.'}
-            
+            result = {
+                "to_modify_title": " ",
+                "reference_title": " ",
+                "reason": "수정사항이 없습니다.",
+            }
+
         logger.debug(f"{current_class_name}.{current_method_name} - result: {result}")
 
         return result
-        
 
     def generate_final_advice(self, jg, jg_2, revision):
         # 로깅을 위한 정보
@@ -455,7 +446,8 @@ class LawAdvisorLLM:
                 description="삭제 혹은 수정 후의 내용으로 변호사 조언을 재작성해야 한다.",
             ),
             ResponseSchema(
-                name="최종 적법 여부", description="최종적으로 수정된 변호사 조언을 확인하고 '최종 적법 여부'에 주어진 정관이 적법할 경우 '적법', 적법하지 않은 경우 '부적법', 법에 저촉되진 않으나 변호사의 확인이 필요하다고 판단할 경우 '확인 필요'라고 답하라."
+                name="최종 적법 여부",
+                description="최종적으로 수정된 변호사 조언을 확인하고 '최종 적법 여부'에 주어진 정관이 적법할 경우 '적법', 적법하지 않은 경우 '부적법', 법에 저촉되진 않으나 변호사의 확인이 필요하다고 판단할 경우 '확인 필요'라고 답하라.",
             ),
         ]
         output_parser = StructuredOutputParser.from_response_schemas(response_schemas)

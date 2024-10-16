@@ -1,10 +1,11 @@
 import re
 import os
+import concurrent
 import pandas as pd
 
 from codes.llm import LawAdvisorLLM, generate_category_text, generate_paragraph_vectors
+from logger import logger
 from utils.utils import load_json, save_to_json
-from codes.graph import LangGraph
 from .jb_import_file import *
 from .jb_use_files import *
 import pickle
@@ -20,83 +21,156 @@ def filter_jo_text(jo_text_list):
 
 
 class LegalAdvisor:
-    def __init__(self, input_file, cache_dir="tmp", gpt_model="gpt-4o"):
+    def __init__(
+        self,
+        input_file,
+        cache_dir="tmp",
+        gpt_model="gpt-4o",
+        doc_vector_file="data/category_to_jo_result_embedding_0830.pkl",
+    ):
         self.law_llm = LawAdvisorLLM(model_name=gpt_model)
 
         # 캐시 디렉토리 생성
-        filename = os.path.basename(input_file)
-        self.cache_dir = os.path.join(cache_dir, filename)
+        self.cache_dir = cache_dir
         os.makedirs(self.cache_dir, exist_ok=True)
 
         self.cache_file = os.path.join(self.cache_dir, f"cache_result.csv")
         self.vector_file = os.path.join(self.cache_dir, "paragraph_embedding.pkl")
         self.abs_file = os.path.join(self.cache_dir, "abs_result.json")
+        self.advice_cache_file = os.path.join(self.cache_dir, "advice_cache.pkl")
+        self.rewrite_cache_file = os.path.join(self.cache_dir, "rewrite_cache.pkl")
 
+        #
+        # 데이터 로드
+        #
         self.input_jg = load_json(input_file)
         self.jo_text_list = list(self.input_jg.values())
 
+        self.category_group_list = load_json("data/category_list.json")
+
+        jg_sb_dict, ref_sb, rewritten_jg, sb_law = DataLoader.load_data()
+        self.jg_sb_dict = jg_sb_dict
+        self.ref_sb = ref_sb
+        self.rewritten_jg = rewritten_jg
+        self.sb_law = sb_law
+
+        self.corpus_list = self.rewritten_jg["generated 조항"].to_list()
+        self.category_list = self.rewritten_jg["Details"].to_list()
+
+        #
+        # 데이터 전처리
+        #
+        logger.info("Generating paragraph vectors...")
         self.paragraph_vectors = generate_paragraph_vectors(
             self.jo_text_list, self.vector_file
         )
 
-        self.rewritting_results = []
-        self.junyong_bool = []
-        self.junyong = []
-        for jo in self.jo_text_list:
-            if "준용" in jo:
-                rewritting_result, junyong_jo = self.rewritting_junyong(jo)
-                self.rewritting_results.append(rewritting_result)
-                self.junyong_bool.append(True)
-                self.junyong.append(junyong_jo)
-            else:
-                self.rewritting_results.append(jo)
-                self.junyong_bool.append(False)
-                self.junyong.append("")
-
-        # 조 이름의 앞부분이 번호 제거된 텍스트 리스트
-        self.filtered_jo_text_list = filter_jo_text(self.rewritting_results)
-
-        self.doc_vectors = np.array(
-            pickle.load(open("./data/category_to_jo_result_embedding_0830.pkl", "rb"))
-        )
-
+        #
+        # 준용 조항 재작성 및 변호사 조언 생성
+        #
+        logger.info("Generating advice...")
         if os.path.exists(self.cache_file):
+            logger.info(f"Cache file exists. Loading {self.cache_file}")
             df = pd.read_csv(self.cache_file)
-            self.data_cache = (
-                df["입력 정관"],
-                df["관련 상법"],
-                df["관련 상법시행령"],
-                df["적법성"],
-                df["정관과 법령의 비교"],
-                df["관련법령 존재 유무"],
-                df["타 정관 조항"],
-                df["총평"],
-                df["총평 2"],
-                df["적법 여부"],
-            )
+
+            self.df_cache = df
             self.abs_result = load_json(self.abs_file)
 
         else:
-            df, abs_result = self.generate_advice()
-            self.data_cache = (
-                df["입력 정관"],
-                df["관련 상법"],
-                df["관련 상법시행령"],
-                df["적법성"],
-                df["정관과 법령의 비교"],
-                df["관련법령 존재 유무"],
-                df["타 정관 조항"],
-                df["총평"],
-                df["총평 2"],
-                df["적법 여부"],
-            )
+            logger.info("Cache file does not exist. Generating advice...")
+
+            logger.info("Loading vector data...")
+            self.load_doc_vectors(doc_vector_file)
+
+            logger.info("Rewritting junyong...")
+            self.rewritting_results = []
+            self.junyong_bool = []
+            self.junyong = []
+
+            def parallel_rewrite_junyong(jo_list):
+                results = [None] * len(jo_list)
+
+                with concurrent.futures.ThreadPoolExecutor() as executor:
+                    # 입력 리스트와 인덱스를 함께 전달
+                    futures = {
+                        executor.submit(rewrite_junyong, jo): i
+                        for i, jo in enumerate(jo_list)
+                    }
+
+                    for future in concurrent.futures.as_completed(futures):
+                        index = futures[future]
+                        results[index] = future.result()  # 입력 순서대로 결과 저장
+
+                return results
+
+            def rewrite_junyong(jo, do_rewrite=True):
+                if "준용" in jo and do_rewrite:
+                    rewritting_result, junyong_jo = self.rewritting_junyong(jo)
+
+                    output_dict = {
+                        "rewritting_result": rewritting_result,  # 재작성 결과
+                        "junyong_bool": True,  # 준용 여부
+                        "junyong_jo": junyong_jo,  # 준용한 정관 조항
+                    }
+                else:
+                    output_dict = {
+                        "rewritting_result": jo,  # 재작성 결과
+                        "junyong_bool": False,  # 준용 여부
+                        "junyong_jo": "",  # 준용한 정관 조항
+                    }
+
+                return output_dict
+
+            do_parallel = True
+            do_rewrite = True
+
+            if os.path.exists(self.rewrite_cache_file):
+                logger.info(
+                    f"Rewrite cache file exists. Loading {self.rewrite_cache_file}"
+                )
+                rewrite_outputs = pickle.load(open(self.rewrite_cache_file, "rb"))
+            else:
+                if do_parallel and do_rewrite:
+                    rewrite_outputs = parallel_rewrite_junyong(self.jo_text_list)
+                else:
+                    rewrite_outputs = []
+                    for jo in self.jo_text_list:
+                        rewrite_outputs.append(rewrite_junyong(jo, do_rewrite))
+
+                # cache 파일 저장
+                pickle.dump(rewrite_outputs, open(self.rewrite_cache_file, "wb"))
+
+            # 준용한 조항을 재작성한 결과를 리스트로 저장
+            self.rewritting_results = [
+                item["rewritting_result"] for item in rewrite_outputs
+            ]
+            self.junyong_bool = [item["junyong_bool"] for item in rewrite_outputs]
+            self.junyong = [item["junyong_jo"] for item in rewrite_outputs]
+
+            # 조 이름의 앞부분이 번호 제거된 텍스트 리스트
+            self.filtered_jo_text_list = filter_jo_text(self.rewritting_results)
+
+            # 재작성된 정관을 이용하여 카테고리 검색
+            self.searched_category_list = self.search_category_rewritten_jg()
+
+            df, abs_result = self.generate_advices()
+            self.df_cache = df
+
             df.to_csv(self.cache_file, index=False)
             self.abs_result = abs_result
 
+        logger.info("Legal advisor is ready.")
+
+    def load_doc_vectors(self, doc_vector_file):
+        self.doc_vectors = np.array(pickle.load(open(doc_vector_file, "rb")))
+
     def get_jo_indices(self):
-        return [str(i) for i in self.data_cache[0].index]
+        return list(self.input_jg.keys())
 
     def rewritting_junyong(self, jo):
+        """
+        준용한다는 표현이 있는 조항이 있을 경우 해당 조의 원문을 참조하여 원문의 내용이 포함되도록 조항을 재작성하는 함수
+        """
 
         pattern = r"제\s?\d+\s?조(?:의\s?\d+)?"
         target_lines = ""
@@ -124,22 +198,84 @@ class LegalAdvisor:
 
         return rewritting_result, junyong_target
 
-    def generate_advice(self):
-        (jg_sb_dict, ref_sb, rewritten_jg, sb_law) = DataLoader.load_data()
-
-        corpus = rewritten_jg["generated 조항"].to_list()
-
-        search_index_list = getting_bm25_with_cosine_sim(
-            corpus, self.filtered_jo_text_list, self.paragraph_vectors, self.doc_vectors
+    def search_category_rewritten_jg(self):
+        """
+        카테고리 텍스트를 입력받아 재작성된 정관에서 해당 카테고리에 해당하는 조항을 찾는 함수
+        """
+        searched_index_list = getting_bm25_with_cosine_sim(
+            self.corpus_list,
+            self.filtered_jo_text_list,
+            self.paragraph_vectors,
+            self.doc_vectors,
         )
-        searched_results = []
-        for top_list in search_index_list:  # top_list: 5개의 상위 인덱스
-            searched_corpus_list = []
+
+        searched_category_list = []  # 검색된 카테고리명 리스트
+        for top_list in searched_index_list:
+            category_name_list = []
             for idx in list(top_list):
-                searched_corpus_list.append(corpus[idx])
+                category_name_list.append(self.category_list[idx])
 
-            searched_results.append(searched_corpus_list)
+            searched_category_list.append(category_name_list)
 
+        return searched_category_list
+
+    def generate_advice(self, jo_text, category_name_list, junyong_bool):
+        """
+        조항별로 변호사 조언을 생성하는 메소드
+        """
+        category_text = generate_category_text(category_name_list)
+        category_result = self.law_llm.generate_category_label(jo_text, category_text)
+
+        if junyong_bool:
+            sb_numbers = get_sb_numbers(category_result, self.jg_sb_dict)
+        else:
+            sb_numbers = get_sb_numbers_base(category_result, self.jg_sb_dict)
+
+        ref_sb_dict = {}
+        for line in self.ref_sb:
+            match = re.match(r"(제\d+조의?\d*)", line)
+            if match:
+                ref_sb_dict[match.group(1)] = line
+        sb = replace_jg_value(sb_numbers, ref_sb_dict)
+
+        sb_content = find_law_content(
+            map_law_to_sb_dict(extract_clause_number(sb)), self.sb_law
+        )
+
+        rel_result = self.law_llm.generate_relative_advice(jo_text, sb, sb_content)
+
+        return category_result, sb, sb_content, rel_result
+
+    def parallel_generate_advice(
+        self, filtered_jo_text_list, searched_category_list, junyong_bool
+    ):
+        """
+        병렬처리: 조항별로 변호사 조언을 생성하는 메소드
+        """
+        results = [None] * len(filtered_jo_text_list)
+
+        with concurrent.futures.ThreadPoolExecutor() as executor:
+            # 입력 리스트와 인덱스를 함께 전달
+            futures = {
+                executor.submit(
+                    self.generate_advice, jo_text, category_name_list, junyong_bool
+                ): i
+                for i, (jo_text, category_name_list, junyong_bool) in enumerate(
+                    zip(filtered_jo_text_list, searched_category_list, junyong_bool)
+                )
+            }
+
+            # 결과를 순서대로 저장
+            for future in concurrent.futures.as_completed(futures):
+                index = futures[future]
+                results[index] = future.result()
+
+        return results
+
+    def generate_advices(self):
+        """
+        모든 조항에 대한 변호사 조언을 생성하는 메소드
+        """
         result_category_list = []
         sb_list = []
         sb_content_list = []
@@ -150,36 +286,37 @@ class LegalAdvisor:
         result_advice5 = []
         result_advice6 = []
 
-        for idx, (jo_text, category_list, junyong_bool) in enumerate(
-            zip(self.filtered_jo_text_list, searched_results, self.junyong_bool)
-        ):
-            category_text = generate_category_text(rewritten_jg, category_list)
-            category_result = self.law_llm.generate_category_label(
-                jo_text, category_text
-            )
+        do_parallel = True
 
-            result_category_list.append(category_result)
-
-            if junyong_bool:
-                sb_numbers = get_sb_numbers(category_result, jg_sb_dict)
+        if os.path.exists(self.advice_cache_file):
+            advice_results = pickle.load(open(self.advice_cache_file, "rb"))
+        else:
+            if do_parallel:
+                advice_results = self.parallel_generate_advice(
+                    self.filtered_jo_text_list,
+                    self.searched_category_list,
+                    self.junyong_bool,
+                )
             else:
-                sb_numbers = get_sb_numbers_base(category_result, jg_sb_dict)
+                advice_results = []
+                for jo_text, category_name_list, junyong_bool in zip(
+                    self.filtered_jo_text_list,
+                    self.searched_category_list,
+                    self.junyong_bool,
+                ):
+                    advice_results.append(
+                        self.generate_advice(jo_text, category_name_list, junyong_bool)
+                    )
 
-            ref_sb_dict = {}
-            for line in ref_sb:
-                match = re.match(r"(제\d+조의?\d*)", line)
-                if match:
-                    ref_sb_dict[match.group(1)] = line
-            sb = replace_jg_value(sb_numbers, ref_sb_dict)
+            # cache 파일 저장
+            pickle.dump(advice_results, open(self.advice_cache_file, "wb"))
 
+        for idx, (category_result, sb, sb_content, rel_result) in enumerate(
+            advice_results
+        ):
+            result_category_list.append(category_result)
             sb_list.append(sb)
-
-            sb_content = find_law_content(
-                map_law_to_sb_dict(extract_clause_number(sb)), sb_law
-            )
             sb_content_list.append(sb_content)
-
-            rel_result = self.law_llm.generate_relative_advice(jo_text, sb, sb_content)
 
             result_advice1.append(rel_result["적법성"])
             result_advice2.append(rel_result["정관과 법령의 비교"])
@@ -202,138 +339,75 @@ class LegalAdvisor:
         df["타 정관 조항"] = result_advice4
         df["총평"] = result_advice5
         df["적법 여부"] = result_advice6
-
-        ## 카테고리 리스트 생성
-        category_lists = [
-            [
-                "회사가 액면주식을 발행하는 경우 1주의 금액",
-                "회사의 설립시에 발행하는 주식의 총수",
-            ],
-            [
-                "이익배당",
-                "주식의 종류",
-                "사채권 전자등록",
-                "주식의 전자등록",
-                "이익의 처분방법",
-                "주식의 소각",
-            ],
-            [
-                "전환사채의 발행",
-                "종류주식을 발행하는 경우 주식전환에 관한 종류주식 발행",
-                "주식매수선택권의 부여",
-                "신주인수권부사채의 발행",
-                "이사회 결의에 의한 주식매수선택권 부여",
-                "종류주식을 발행하는 경우 우선배당에 관한 종류주식 발행",
-                "사채의 발행",
-            ],
-            ["이익의 처분방법", "이익배당", "배당금 지급 청구권의 소멸시효"],
-            [
-                "주주명부 및 주식 관련 절차",
-                "명의개서 관련 사항",
-                "사채권 전자등록",
-                "주식의 전자등록",
-                "전자주주명부의 작성",
-            ],
-            [
-                "의결권 불통일 행사",
-                "소집권자",
-                "의결권 행사에 관한 사항",
-                "총회의 회의록(의사록)",
-                "주주총회의 소집지",
-                "주주의 의결권",
-                "의결권의 대리행사",
-                "상호주에 대한 의결권 제한",
-                "주주총회의 결의방법",
-                "서면에 의한 주주의 의결권 행사",
-                "상장회사의 소수주주에 대한 주주총회 소집의 통지방법",
-                "주주총회의 의장에 관한 사항",
-                "주주총회의 소집 및 공고",
-            ],
-            [
-                "이사회의 소집 및 운영",
-                "사외 이사의 선임",
-                "의결권 행사에 관한 사항",
-                "이사의 임기",
-                "이사의 선임",
-                "이사의 책임 및 해임",
-                "이사회의 결의 방법 및 요건",
-                "이사회의 회의록(의사록)",
-                "이사의 감사 보고 의무",
-                "이사의 수",
-                "이사의 보수와 퇴직금",
-            ],
-        ]
-
         df["수정 및 권고사항"] = ""
         df["총평 2"] = ""
-        df["최종 적법 여부"] = ""
+
+        logger.info("Generating final advice...")
         # 각 카테고리별로 리스트를 생성하고 함수를 호출하고, 결과를 바로 처리
-        for i, stock_category_list in enumerate(category_lists):
+        for i, stock_category_list in enumerate(self.category_group_list):
             sen = ""
             for idx, category in enumerate(df["카테고리"]):
-                tmp = category.split("#")
-                tmp = tmp[:1]
+                tmp = category.split("#")[:1]  # list 형태
 
+                # stock_category_list가 tmp를 포함하는지 체크
                 if set(tmp) <= set(stock_category_list):
                     sen += f"정관 조항 : {df['입력 정관'][idx]}\n변호사 조언 : {df['총평'][idx]}\n\n"
 
-            if sen.strip():
-                res = self.law_llm.generate_relative_advice_1(sen, "", "")
-                print(res)
+            sen = sen.strip()
+            if len(sen) == 0:
+                logger.warning(
+                    f"카테고리 {stock_category_list}에 해당하는 조항이 없습니다."
+                )
+                continue
 
-                advices_list = res.get('Advices', [])
+            # 카테고리별로 조항을 묶어서 변호사 조언을 생성
+            res = self.law_llm.generate_categorical_advice(sen, "", "")
+            advices_list = res.get("Advices", [])
 
-                if isinstance(advices_list, list):
+            if not isinstance(advices_list, list):
+                logger.warning(f"데이터 형식이 list가 아님: {advices_list}")
+                continue
 
-                    for item in advices_list:
-                        if item.get('수정_및_권고사항의_이유') == '수정사항이 없습니다.':
-                            continue
-                        
-                        수정_정관_제목 = item.get('수정_필요_정관')
-                        참고_정관_제목 = item.get('참고_정관')
-                        수정_이유 = item.get('수정_및_권고사항의_이유')
-                        print(수정_정관_제목)
+            for item in advices_list:
+                if item.get("reason") == "수정사항이 없습니다.":
+                    continue
 
-                        수정_정관_제목 = extract_article_numbers(수정_정관_제목)
-                        수정_정관_제목 = 수정_정관_제목[0]
-                        참고_정관_제목 = extract_article_numbers(참고_정관_제목)
-                        참고_정관_제목 = 참고_정관_제목[0]
-                        print(수정_정관_제목)
-                        
-                        수정_정관_row = find_matching_index(df, 수정_정관_제목)
-                        참고_정관_row = find_matching_index(df, 참고_정관_제목)
-                            
-                        df.at[수정_정관_row, '수정 및 권고사항'] = 수정_이유
-                        
-                        if 수정_정관_row is not None and 참고_정관_row is not None:
-                            jg = (
-                                df.at[수정_정관_row, "입력 정관"]
-                                + "\n"
-                                + df.at[수정_정관_row, "총평"]
-                            )
-                            jg_2 = (
-                                df.at[참고_정관_row, "입력 정관"]
-                                + "\n"
-                                + df.at[참고_정관_row, "총평"]
-                            )
+                수정_정관_제목 = item.get("to_modify_title")
+                참고_정관_제목 = item.get("reference_title")
+                수정_이유 = item.get("reason")
+                print(수정_정관_제목)
 
-                            res_advisor = LawAdvisorLLM(model_name="gpt-4o")
-                            
-                            result = res_advisor.generate_final_advice(
-                                    jg=jg, jg_2=jg_2, revision=수정_이유)
+                수정_정관_제목 = extract_article_numbers(수정_정관_제목)
+                참고_정관_제목 = extract_article_numbers(참고_정관_제목)
+                print(수정_정관_제목)
 
-                            print(result)
-                            if isinstance(result, dict) and "총평 2" in result:
-                                df.at[수정_정관_row, "총평"] = result["총평 2"]
-                                df.at[수정_정관_row, "적법 여부"] = result[
-                                    "최종 적법 여부"
-                                ]
-                        else:
-                            print(
-                                f"수정 또는 참고 정관을 찾을 수 없습니다: {수정_정관_제목}, {참고_정관_제목}"
-                            )
-            
-        df = df.drop(columns=["최종 적법 여부"])
+                if len(수정_정관_제목) == 0 or len(참고_정관_제목) == 0:
+                    logger.warning(f"수정 또는 참고 정관을 찾을 수 없습니다 - to_modify_title: {수정_정관_제목}, reference_title: {참고_정관_제목}")
+                    continue
+                
+                수정_정관_row = find_matching_index(df, 수정_정관_제목)
+                참고_정관_row = find_matching_index(df, 참고_정관_제목)
+
+                df.at[수정_정관_row, "수정 및 권고사항"] = 수정_이유
+
+                if 수정_정관_row is None or 참고_정관_row is None:
+                    logger.warning(
+                        f"수정 또는 참고 정관을 찾을 수 없습니다: {수정_정관_제목}, {참고_정관_제목}"
+                    )
+                    continue
+
+                jg = f"{df.at[수정_정관_row, '입력 정관']}\n{df.at[수정_정관_row, '총평']}"
+                jg_2 = f"{df.at[참고_정관_row, '입력 정관']}\n{df.at[참고_정관_row, '총평']}"
+
+                result = self.law_llm.generate_final_advice(
+                    jg=jg, jg_2=jg_2, revision=수정_이유
+                )
+
+                if isinstance(result, dict) and "총평 2" in result:
+                    df.at[수정_정관_row, "총평"] = result["총평 2"]
+                    df.at[수정_정관_row, "적법 여부"] = result["최종 적법 여부"]
+                else:
+                    logger.warning(f"최종 총평이 없습니다: {result}")
 
         ### 절대적 기재사항 조언 파트 ###
         abs_cate_list = [
@@ -362,10 +436,36 @@ class LegalAdvisor:
     def display_results(self, selected_index):
         idx = int(selected_index)
 
-        jo_text = self.data_cache[0][idx]  # 정관 내용
-        law_text = self.data_cache[1][idx]  # 상법
-        law_text_2 = self.data_cache[2][idx]  # 상법시행령
-        advice_text = str(self.data_cache[7][idx])  # 총평
-        jus = self.data_cache[9][idx]  # 적법 여부
+        jo_text = self.df_cache["입력 정관"][idx]  # 정관 내용
+        law_text = self.df_cache["관련 상법"][idx]
+        law_text_2 = self.df_cache["관련 상법시행령"][idx]
+        advice_text = self.df_cache["총평"][idx]  # 변호사 조언
+        jus = self.df_cache["적법 여부"][idx]
 
         return (jo_text, law_text, law_text_2, advice_text, self.abs_result, jus)
+
+    def get_results(self):
+        """
+        모든 결과를 반환하는 메소드
+        """
+        output_list = []
+
+        for idx, row in self.df_cache.iterrows():
+            jo_text = row["입력 정관"]
+            law_text = row["관련 상법"]
+            law_text_2 = row["관련 상법시행령"]
+            advice_text = row["총평"]
+            jus = row["적법 여부"]
+
+            output_dict = {
+                "paragraph": jo_text,
+                "related_law": law_text,
+                "related_law2": law_text_2,
+                "legal_advice": advice_text,
+                "legality": jus,
+            }
+            output_list.append(output_dict)
+
+        result_dict = {"rel_results": output_list, "abs_results": self.abs_result}
+
+        return result_dict

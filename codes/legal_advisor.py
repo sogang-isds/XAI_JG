@@ -323,4 +323,6 @@ class LegalAdvisor:
         advice_text = str(self.data_cache[7][idx])  # 총평
         jus = self.data_cache[9][idx]  # 적법 여부
 
-        return (jo_text, law_text, law_text_2, advice_text, self.abs_result, jus)
+        combined_law_text = f"[상법]\n{law_text}\n\n[상법시행령]\n{law_text_2}"
+
+        return (jo_text, combined_law_text, advice_text, self.abs_result, jus)

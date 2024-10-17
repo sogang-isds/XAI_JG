@@ -32,8 +32,7 @@ class GradioInterface:
             with gr.Row():
                 with gr.Column():
                     result_text = gr.Textbox(label="정관 내용")
-                    law_text = gr.Textbox(label="상법")
-                    law_text_2 = gr.Textbox(label="상법시행령")
+                    combined_law_text = gr.Textbox(label="관련 법령")
                 with gr.Column():
                     advice_text = gr.Textbox(label="변호사 조언")
                     abs_advice = gr.Textbox(label="절대적 기재사항 검토 내역")
@@ -49,8 +48,7 @@ class GradioInterface:
                 inputs=[index_dropdown],
                 outputs=[
                     result_text,
-                    law_text,
-                    law_text_2,
+                    combined_law_text,
                     advice_text,
                     abs_advice,
                     jus,

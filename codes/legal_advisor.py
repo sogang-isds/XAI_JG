@@ -34,6 +34,9 @@ class LegalAdvisor:
         # 캐시 디렉토리 생성
         self.cache_dir = cache_dir
         os.makedirs(self.cache_dir, exist_ok=True)
+        
+        self.doc_vector_file = doc_vector_file
+        self.is_analyzed = False
 
         self.cache_file = os.path.join(self.cache_dir, f"cache_result.csv")
         self.vector_file = os.path.join(self.cache_dir, "paragraph_embedding.pkl")
@@ -61,72 +64,8 @@ class LegalAdvisor:
         self.corpus_list = self.rewritten_jg["generated 조항"].to_list()
         self.category_list = self.rewritten_jg["Details"].to_list()
 
-        #
-        # 준용 조항 재작성 및 변호사 조언 생성
-        #
-        logger.info("Generating advice...")
-        if os.path.exists(self.cache_file):
-            logger.info(f"Cache file exists. Loading {self.cache_file}")
-            df = pd.read_csv(self.cache_file)
-
-            self.df_cache = df
-            self.abs_result = load_json(self.abs_file)
-
-        else:
-            logger.info("Cache file does not exist. Generating advice...")
-
-            logger.info("Loading vector data...")
-            self.load_doc_vectors(doc_vector_file)
-
-            logger.info("Generating absolute advice...")
-            start_time = time.time()
-            abs_result = self.process_abs_result()
-            logger.info(f"Absolute advice time: {time.time() - start_time:.2f} seconds")
-
-            logger.info("Rewritting junyong...")
-            self.rewritting_results = []
-            self.junyong_bool = []
-            self.junyong = []
-
-            do_parallel = True
-            do_rewrite = True
-
-            if os.path.exists(self.rewrite_cache_file):
-                logger.info(
-                    f"Rewrite cache file exists. Loading {self.rewrite_cache_file}"
-                )
-                rewrite_outputs = pickle.load(open(self.rewrite_cache_file, "rb"))
-            else:
-                if do_parallel and do_rewrite:
-                    rewrite_outputs = self.parallel_rewrite_junyong(self.jo_text_list)
-                else:
-                    rewrite_outputs = []
-                    for jo in self.jo_text_list:
-                        rewrite_outputs.append(self.rewrite_junyong(jo, do_rewrite))
-
-                # cache 파일 저장
-                pickle.dump(rewrite_outputs, open(self.rewrite_cache_file, "wb"))
-
-            # 준용한 조항을 재작성한 결과를 리스트로 저장
-            self.rewritting_results = [
-                item["rewritting_result"] for item in rewrite_outputs
-            ]
-            self.junyong_bool = [item["junyong_bool"] for item in rewrite_outputs]
-            self.junyong = [item["junyong_jo"] for item in rewrite_outputs]
-
-            # 조 이름의 앞부분이 번호 제거된 텍스트 리스트
-            self.filtered_jo_text_list = filter_jo_text(self.rewritting_results)
-
-            df = self.generate_advices()
-            self.df_cache = df
-
-            df.to_csv(self.cache_file, index=False)
-            self.abs_result = abs_result
-
-        logger.info("Legal advisor is ready.")
-
-    def load_doc_vectors(self, doc_vector_file):
-        self.doc_vectors = np.array(pickle.load(open(doc_vector_file, "rb")))
+    def load_doc_vectors(self):
+        self.doc_vectors = np.array(pickle.load(open(self.doc_vector_file, "rb")))
 
     def get_jo_indices(self):
         return list(self.input_jg.keys())
@@ -521,6 +460,10 @@ class LegalAdvisor:
         return df
 
     def display_results(self, selected_index):
+        # 결과 분석
+        if not self.is_analyzed:
+            self.analyze()
+        
         idx = int(selected_index)
 
         jo_text = self.df_cache["입력 정관"][idx]  # 정관 내용
@@ -531,10 +474,81 @@ class LegalAdvisor:
 
         return (jo_text, law_text, law_text_2, advice_text, self.abs_result, jus)
 
+        
+    def analyze(self):
+        #
+        # 준용 조항 재작성 및 변호사 조언 생성
+        #
+        logger.info("Generating advice...")
+        if os.path.exists(self.cache_file):
+            logger.info(f"Cache file exists. Loading {self.cache_file}")
+            df = pd.read_csv(self.cache_file)
+
+            self.df_cache = df
+            self.abs_result = load_json(self.abs_file)
+
+        else:
+            logger.info("Cache file does not exist. Generating advice...")
+
+            logger.info("Loading vector data...")
+            self.load_doc_vectors()
+
+            logger.info("Generating absolute advice...")
+            start_time = time.time()
+            abs_result = self.process_abs_result()
+            logger.info(f"Absolute advice time: {time.time() - start_time:.2f} seconds")
+
+            logger.info("Rewritting junyong...")
+            self.rewritting_results = []
+            self.junyong_bool = []
+            self.junyong = []
+
+            do_parallel = True
+            do_rewrite = True
+
+            if os.path.exists(self.rewrite_cache_file):
+                logger.info(
+                    f"Rewrite cache file exists. Loading {self.rewrite_cache_file}"
+                )
+                rewrite_outputs = pickle.load(open(self.rewrite_cache_file, "rb"))
+            else:
+                if do_parallel and do_rewrite:
+                    rewrite_outputs = self.parallel_rewrite_junyong(self.jo_text_list)
+                else:
+                    rewrite_outputs = []
+                    for jo in self.jo_text_list:
+                        rewrite_outputs.append(self.rewrite_junyong(jo, do_rewrite))
+
+                # cache 파일 저장
+                pickle.dump(rewrite_outputs, open(self.rewrite_cache_file, "wb"))
+
+            # 준용한 조항을 재작성한 결과를 리스트로 저장
+            self.rewritting_results = [
+                item["rewritting_result"] for item in rewrite_outputs
+            ]
+            self.junyong_bool = [item["junyong_bool"] for item in rewrite_outputs]
+            self.junyong = [item["junyong_jo"] for item in rewrite_outputs]
+
+            # 조 이름의 앞부분이 번호 제거된 텍스트 리스트
+            self.filtered_jo_text_list = filter_jo_text(self.rewritting_results)
+
+            df = self.generate_advices()
+            self.df_cache = df
+
+            df.to_csv(self.cache_file, index=False)
+            self.abs_result = abs_result
+
+        is_analyzed = True
+        logger.info("Legal advisor is ready.")
+
     def get_results(self):
         """
         모든 결과를 반환하는 메소드
         """
+        # 결과 분석
+        if not self.is_analyzed:
+            self.analyze()
+        
         output_list = []
 
         for idx, row in self.df_cache.iterrows():

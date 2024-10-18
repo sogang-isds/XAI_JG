@@ -57,7 +57,7 @@ def generate_advice_all(self, uid, file_path, callback_url, gpt_model=GPT_MODEL)
     task_id = task_id[:8]
 
     cache_dir = os.path.join(APP_ROOT, "tmp", uid)
-    advisor = LegalAdvisor(file_path, cache_dir=cache_dir, gpt_model=GPT_MODEL)
+    advisor = LegalAdvisor(file_path, cache_dir=cache_dir, gpt_model=gpt_model)
 
     data = {
         "uid": uid,

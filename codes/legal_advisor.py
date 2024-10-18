@@ -1,6 +1,7 @@
 import re
 import os
 import concurrent
+import time
 import pandas as pd
 
 from codes.llm import LawAdvisorLLM, generate_category_text, generate_paragraph_vectors
@@ -36,6 +37,9 @@ class LegalAdvisor:
 
         self.cache_file = os.path.join(self.cache_dir, f"cache_result.csv")
         self.vector_file = os.path.join(self.cache_dir, "paragraph_embedding.pkl")
+        self.rewrite_vector_file = os.path.join(
+            self.cache_dir, "paragraph_rewrite_embedding.pkl"
+        )
         self.abs_file = os.path.join(self.cache_dir, "abs_result.json")
         self.advice_cache_file = os.path.join(self.cache_dir, "advice_cache.pkl")
         self.rewrite_cache_file = os.path.join(self.cache_dir, "rewrite_cache.pkl")
@@ -58,14 +62,6 @@ class LegalAdvisor:
         self.category_list = self.rewritten_jg["Details"].to_list()
 
         #
-        # 데이터 전처리
-        #
-        logger.info("Generating paragraph vectors...")
-        self.paragraph_vectors = generate_paragraph_vectors(
-            self.jo_text_list, self.vector_file
-        )
-
-        #
         # 준용 조항 재작성 및 변호사 조언 생성
         #
         logger.info("Generating advice...")
@@ -82,44 +78,15 @@ class LegalAdvisor:
             logger.info("Loading vector data...")
             self.load_doc_vectors(doc_vector_file)
 
+            logger.info("Generating absolute advice...")
+            start_time = time.time()
+            abs_result = self.process_abs_result()
+            logger.info(f"Absolute advice time: {time.time() - start_time:.2f} seconds")
+
             logger.info("Rewritting junyong...")
             self.rewritting_results = []
             self.junyong_bool = []
             self.junyong = []
-
-            def parallel_rewrite_junyong(jo_list):
-                results = [None] * len(jo_list)
-
-                with concurrent.futures.ThreadPoolExecutor() as executor:
-                    # 입력 리스트와 인덱스를 함께 전달
-                    futures = {
-                        executor.submit(rewrite_junyong, jo): i
-                        for i, jo in enumerate(jo_list)
-                    }
-
-                    for future in concurrent.futures.as_completed(futures):
-                        index = futures[future]
-                        results[index] = future.result()  # 입력 순서대로 결과 저장
-
-                return results
-
-            def rewrite_junyong(jo, do_rewrite=True):
-                if "준용" in jo and do_rewrite:
-                    rewritting_result, junyong_jo = self.rewritting_junyong(jo)
-
-                    output_dict = {
-                        "rewritting_result": rewritting_result,  # 재작성 결과
-                        "junyong_bool": True,  # 준용 여부
-                        "junyong_jo": junyong_jo,  # 준용한 정관 조항
-                    }
-                else:
-                    output_dict = {
-                        "rewritting_result": jo,  # 재작성 결과
-                        "junyong_bool": False,  # 준용 여부
-                        "junyong_jo": "",  # 준용한 정관 조항
-                    }
-
-                return output_dict
 
             do_parallel = True
             do_rewrite = True
@@ -131,11 +98,11 @@ class LegalAdvisor:
                 rewrite_outputs = pickle.load(open(self.rewrite_cache_file, "rb"))
             else:
                 if do_parallel and do_rewrite:
-                    rewrite_outputs = parallel_rewrite_junyong(self.jo_text_list)
+                    rewrite_outputs = self.parallel_rewrite_junyong(self.jo_text_list)
                 else:
                     rewrite_outputs = []
                     for jo in self.jo_text_list:
-                        rewrite_outputs.append(rewrite_junyong(jo, do_rewrite))
+                        rewrite_outputs.append(self.rewrite_junyong(jo, do_rewrite))
 
                 # cache 파일 저장
                 pickle.dump(rewrite_outputs, open(self.rewrite_cache_file, "wb"))
@@ -150,10 +117,7 @@ class LegalAdvisor:
             # 조 이름의 앞부분이 번호 제거된 텍스트 리스트
             self.filtered_jo_text_list = filter_jo_text(self.rewritting_results)
 
-            # 재작성된 정관을 이용하여 카테고리 검색
-            self.searched_category_list = self.search_category_rewritten_jg()
-
-            df, abs_result = self.generate_advices()
+            df = self.generate_advices()
             self.df_cache = df
 
             df.to_csv(self.cache_file, index=False)
@@ -166,6 +130,138 @@ class LegalAdvisor:
 
     def get_jo_indices(self):
         return list(self.input_jg.keys())
+
+    def predict_cagegory_label(self, jo_text, category_name_list):
+        category_text = generate_category_text(category_name_list)
+        category_result = self.law_llm.generate_category_label(jo_text, category_text)
+
+        return category_result
+
+    def parallel_predict_category_label(self, jo_text_list, category_list):
+        results = [None] * len(jo_text_list)
+
+        with concurrent.futures.ThreadPoolExecutor() as executor:
+            # 입력 리스트와 인덱스를 함께 전달
+            futures = {
+                executor.submit(
+                    self.predict_cagegory_label, jo_text, category_name_list
+                ): i
+                for i, (jo_text, category_name_list) in enumerate(
+                    zip(jo_text_list, category_list)
+                )
+            }
+
+            # 결과를 순서대로 저장
+            for future in concurrent.futures.as_completed(futures):
+                index = futures[future]
+                results[index] = future.result()
+
+        return results
+
+    def predict_cagegory_labels(
+        self, jo_text_list, searched_category_list, do_parallel=True
+    ):
+        if do_parallel:
+            result_category_list = self.parallel_predict_category_label(
+                jo_text_list, searched_category_list
+            )
+        else:
+            result_category_list = []
+            for jo_text, category_name_list in zip(
+                jo_text_list, searched_category_list
+            ):
+                category_text = generate_category_text(category_name_list)
+                category_result = self.law_llm.generate_category_label(
+                    jo_text, category_text
+                )
+                result_category_list.append(category_result)
+
+        return result_category_list
+
+    def generate_abs_result(self, category_list):
+        ### 절대적 기재사항 조언 파트 ###
+        abs_cate_list = [
+            "회사의 상호 및 명칭",
+            "회사의 목적",
+            "회사의 소재지",
+            "회사의 공고방법",
+            "회사가 발행할 주식의 총수",
+            "회사가 액면주식을 발행하는 경우 1주의 금액",
+            "회사의 설립시에 발행하는 주식의 총수",
+            "발기인의 성명, 주소, 주민등록번호",
+        ]
+
+        abs_jo = ""
+
+        for idx, categories in enumerate(category_list):
+            for cate in categories.split("#"):
+                if cate in abs_cate_list:
+                    abs_jo += "#" + self.jo_text_list[idx] + "\n"
+
+        abs_result = self.law_llm.generate_absolute_advice(abs_jo)
+        save_to_json(abs_result, self.abs_file)
+
+        return abs_result
+
+    def process_abs_result(self):
+        # 정관 조항을 이용하여 카테고리 검색
+        start_time = time.time()
+
+        logger.info("Generating paragraph vectors...")
+        paragraph_vectors = generate_paragraph_vectors(
+            self.jo_text_list, self.vector_file
+        )
+
+        searched_category_list = self.search_category_jg(
+            self.jo_text_list, paragraph_vectors
+        )
+        logger.info(
+            f"Search category time: {time.time() - start_time:.2f} seconds, result_length: {len(searched_category_list)}"
+        )
+
+        do_parallel = True
+
+        # 카테고리 예측 수행
+        result_category_list = self.predict_cagegory_labels(
+            self.jo_text_list, searched_category_list, do_parallel
+        )
+
+        abs_result = self.generate_abs_result(result_category_list)
+        return abs_result
+
+    def parallel_rewrite_junyong(self, jo_list):
+        results = [None] * len(jo_list)
+
+        with concurrent.futures.ThreadPoolExecutor() as executor:
+            # 입력 리스트와 인덱스를 함께 전달
+            futures = {
+                executor.submit(self.rewrite_junyong, jo): i
+                for i, jo in enumerate(jo_list)
+            }
+
+            for future in concurrent.futures.as_completed(futures):
+                index = futures[future]
+                results[index] = future.result()  # 입력 순서대로 결과 저장
+
+        return results
+
+    def rewrite_junyong(self, jo, do_rewrite=True):
+        if "준용" in jo and do_rewrite:
+            rewritting_result, junyong_jo = self.rewritting_junyong(jo)
+
+            output_dict = {
+                "rewritting_result": rewritting_result,  # 재작성 결과
+                "junyong_bool": True,  # 준용 여부
+                "junyong_jo": junyong_jo,  # 준용한 정관 조항
+            }
+        else:
+            output_dict = {
+                "rewritting_result": jo,  # 재작성 결과
+                "junyong_bool": False,  # 준용 여부
+                "junyong_jo": "",  # 준용한 정관 조항
+            }
+
+        return output_dict
 
     def rewritting_junyong(self, jo):
         """
@@ -198,14 +294,14 @@ class LegalAdvisor:
 
         return rewritting_result, junyong_target
 
-    def search_category_rewritten_jg(self):
+    def search_category_jg(self, text_list, paragraph_vectors):
         """
-        카테고리 텍스트를 입력받아 재작성된 정관에서 해당 카테고리에 해당하는 조항을 찾는 함수
+        카테고리 검색을 수행하는 메소드
         """
         searched_index_list = getting_bm25_with_cosine_sim(
             self.corpus_list,
-            self.filtered_jo_text_list,
-            self.paragraph_vectors,
+            text_list,
+            paragraph_vectors,
             self.doc_vectors,
         )
 
@@ -219,13 +315,10 @@ class LegalAdvisor:
 
         return searched_category_list
 
-    def generate_advice(self, jo_text, category_name_list, junyong_bool):
+    def generate_advice(self, jo_text, category_result, junyong_bool):
         """
         조항별로 변호사 조언을 생성하는 메소드
         """
-        category_text = generate_category_text(category_name_list)
-        category_result = self.law_llm.generate_category_label(jo_text, category_text)
-
         if junyong_bool:
             sb_numbers = get_sb_numbers(category_result, self.jg_sb_dict)
         else:
@@ -244,7 +337,7 @@ class LegalAdvisor:
 
         rel_result = self.law_llm.generate_relative_advice(jo_text, sb, sb_content)
 
-        return category_result, sb, sb_content, rel_result
+        return sb, sb_content, rel_result
 
     def parallel_generate_advice(
         self, filtered_jo_text_list, searched_category_list, junyong_bool
@@ -288,33 +381,47 @@ class LegalAdvisor:
 
         do_parallel = True
 
+        #
+        # 재작성된 정관을 이용하여 카테고리 검색
+        #
+        logger.info("Generating rewritten paragraph vectors...")
+        paragraph_vectors = generate_paragraph_vectors(
+            self.filtered_jo_text_list, self.rewrite_vector_file
+        )
+
+        searched_category_list = self.search_category_jg(
+            self.filtered_jo_text_list, paragraph_vectors
+        )
+
+        # 카테고리 예측 수행
+        result_category_list = self.predict_cagegory_labels(
+            self.filtered_jo_text_list, searched_category_list, do_parallel
+        )
+
         if os.path.exists(self.advice_cache_file):
             advice_results = pickle.load(open(self.advice_cache_file, "rb"))
         else:
             if do_parallel:
                 advice_results = self.parallel_generate_advice(
                     self.filtered_jo_text_list,
-                    self.searched_category_list,
+                    result_category_list,
                     self.junyong_bool,
                 )
             else:
                 advice_results = []
-                for jo_text, category_name_list, junyong_bool in zip(
+                for jo_text, category_result, junyong_bool in zip(
                     self.filtered_jo_text_list,
-                    self.searched_category_list,
+                    result_category_list,
                     self.junyong_bool,
                 ):
                     advice_results.append(
-                        self.generate_advice(jo_text, category_name_list, junyong_bool)
+                        self.generate_advice(jo_text, category_result, junyong_bool)
                     )
 
             # cache 파일 저장
             pickle.dump(advice_results, open(self.advice_cache_file, "wb"))
 
-        for idx, (category_result, sb, sb_content, rel_result) in enumerate(
-            advice_results
-        ):
-            result_category_list.append(category_result)
+        for idx, (sb, sb_content, rel_result) in enumerate(advice_results):
             sb_list.append(sb)
             sb_content_list.append(sb_content)
 
@@ -382,9 +489,11 @@ class LegalAdvisor:
                 print(수정_정관_제목)
 
                 if len(수정_정관_제목) == 0 or len(참고_정관_제목) == 0:
-                    logger.warning(f"수정 또는 참고 정관을 찾을 수 없습니다 - to_modify_title: {수정_정관_제목}, reference_title: {참고_정관_제목}")
+                    logger.warning(
+                        f"수정 또는 참고 정관을 찾을 수 없습니다 - to_modify_title: {수정_정관_제목}, reference_title: {참고_정관_제목}"
+                    )
                     continue
-                
+
                 수정_정관_row = find_matching_index(df, 수정_정관_제목)
                 참고_정관_row = find_matching_index(df, 참고_정관_제목)
 
@@ -409,29 +518,7 @@ class LegalAdvisor:
                 else:
                     logger.warning(f"최종 총평이 없습니다: {result}")
 
-        ### 절대적 기재사항 조언 파트 ###
-        abs_cate_list = [
-            "회사의 상호 및 명칭",
-            "회사의 목적",
-            "회사의 소재지",
-            "회사의 공고방법",
-            "회사가 발행할 주식의 총수",
-            "회사가 액면주식을 발행하는 경우 1주의 금액",
-            "회사의 설립시에 발행하는 주식의 총수",
-            "발기인의 성명, 주소, 주민등록번호",
-        ]
-
-        abs_jo = ""
-
-        for idx, categories in enumerate(result_category_list):
-            for cate in categories.split("#"):
-                if cate in abs_cate_list:
-                    abs_jo += "#" + self.jo_text_list[idx] + "\n"
-
-        abs_result = self.law_llm.generate_absolute_advice(abs_jo)
-        save_to_json(abs_result, self.abs_file)
-
-        return df, abs_result
+        return df
 
     def display_results(self, selected_index):
         idx = int(selected_index)

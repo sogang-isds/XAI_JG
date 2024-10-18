@@ -68,5 +68,9 @@ class GradioInterface:
         self.advisor = LegalAdvisor(
             input_file, cache_dir=cache_dir, gpt_model=GPT_MODEL
         )
+        
+        # 정관 분석 요청
+        self.advisor.analyze_all()
+
         indices = self.advisor.get_jo_indices()
         return gr.update(choices=indices), "데이터가 성공적으로 캐싱되었습니다."

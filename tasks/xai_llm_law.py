@@ -51,19 +51,57 @@ RETRY_WAIT = 10
 
 
 @app.task(bind=True)
-def generate_advice_all(self, uid, file_path, callback_url, gpt_model=GPT_MODEL):
+def generate_advice_all(
+    self, uid, file_path, callback_url, paragraphs_idxs, is_public_company=True, gpt_model=GPT_MODEL
+):
     # shorten the task_id
     task_id = self.request.id
     task_id = task_id[:8]
 
     cache_dir = os.path.join(APP_ROOT, "tmp", uid)
-    advisor = LegalAdvisor(file_path, cache_dir=cache_dir, gpt_model=GPT_MODEL)
+    advisor = LegalAdvisor(
+        file_path,
+        is_public_company=is_public_company,
+        cache_dir=cache_dir,
+        gpt_model=gpt_model,
+    )
+
+    # 절대적 기재사항 분석
+    absolute_result = advisor.get_absolute_result()
 
     data = {
         "uid": uid,
+        "abs_result": absolute_result,
     }
-    result = advisor.get_results()
-    data.update(result)
+
+    auth_token = ""
+
+    try:
+        response = requests.post(
+            callback_url,
+            headers={"Authorization": auth_token},
+            json=data,
+            verify=VERIFY_SSL,
+        )
+    except requests.exceptions.ConnectionError as e:
+        logger.error(f"({task_id}) ConnectionError: {e}, {callback_url}")
+        return False
+
+    # 200 OK
+    if response.status_code not in [200, 201]:
+        logger.error(
+            f"({task_id}) HTTP Error: {response.status_code} - {response.text}"
+        )
+        return False
+
+    # 상대적 기재사항 분석
+    relative_result = advisor.get_relative_result()
+
+    data = {
+        "uid": uid,
+        "rel_result": relative_result,
+        "paragraph_idxs": paragraphs_idxs,
+    }
 
     auth_token = ""
 

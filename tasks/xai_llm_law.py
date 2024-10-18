@@ -52,7 +52,7 @@ RETRY_WAIT = 10
 
 @app.task(bind=True)
 def generate_advice_all(
-    self, uid, file_path, callback_url, is_public_company=True, gpt_model=GPT_MODEL
+    self, uid, file_path, callback_url, paragraphs_idxs, is_public_company=True, gpt_model=GPT_MODEL
 ):
     # shorten the task_id
     task_id = self.request.id
@@ -100,6 +100,7 @@ def generate_advice_all(
     data = {
         "uid": uid,
         "rel_result": relative_result,
+        "paragraph_idxs": paragraphs_idxs,
     }
 
     auth_token = ""

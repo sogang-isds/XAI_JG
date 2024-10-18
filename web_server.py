@@ -188,7 +188,7 @@ def analyze():
     # call celery task
     advice_task = signature(
         advice_task_name,
-        args=(uid, out_file, callback_url, is_public_company, gpt_model),
+        args=(uid, out_file, callback_url, paragraphs_idxs, is_public_company, gpt_model),
         app=task,
         queue=CELERY_TASK_NAME,
     )

@@ -101,7 +101,8 @@ class TestUnit(unittest.TestCase):
 
         advisor = LegalAdvisor(out_file, cache_dir=cache_dir, gpt_model=GPT_MODEL)
 
-        result = advisor.get_results()
+        abs_result = advisor.get_absolute_result()
+        rel_result = advisor.get_relative_result()
 
-        self.assertIn("rel_results", result)
-        self.assertIn("abs_results", result)
+        self.assertEqual(dict, type(abs_result))
+        self.assertEqual(list, type(rel_result))

@@ -34,9 +34,11 @@ class LegalAdvisor:
         # 캐시 디렉토리 생성
         self.cache_dir = cache_dir
         os.makedirs(self.cache_dir, exist_ok=True)
-        
+
         self.doc_vector_file = doc_vector_file
         self.is_analyzed = False
+        self.abs_result = None  # 절대적 기재사항 조언 결과
+        self.df_cache = None  # 상대적 기재사항 조언 결과
 
         self.cache_file = os.path.join(self.cache_dir, f"cache_result.csv")
         self.vector_file = os.path.join(self.cache_dir, "paragraph_embedding.pkl")
@@ -63,6 +65,9 @@ class LegalAdvisor:
 
         self.corpus_list = self.rewritten_jg["generated 조항"].to_list()
         self.category_list = self.rewritten_jg["Details"].to_list()
+
+        logger.info("Loading vector data...")
+        self.load_doc_vectors()
 
     def load_doc_vectors(self):
         self.doc_vectors = np.array(pickle.load(open(self.doc_vector_file, "rb")))
@@ -138,7 +143,6 @@ class LegalAdvisor:
                     abs_jo += "#" + self.jo_text_list[idx] + "\n"
 
         abs_result = self.law_llm.generate_absolute_advice(abs_jo)
-        save_to_json(abs_result, self.abs_file)
 
         return abs_result
 
@@ -460,10 +464,15 @@ class LegalAdvisor:
         return df
 
     def display_results(self, selected_index):
-        # 결과 분석
-        if not self.is_analyzed:
-            self.analyze()
-        
+        """
+        선택된 인덱스에 대한 결과를 반환하는 메소드
+        """
+        if self.abs_result is None:
+            self.analyze_absolutes()
+
+        if self.df_cache is None:
+            self.analyze_relatives()
+
         idx = int(selected_index)
 
         jo_text = self.df_cache["입력 정관"][idx]  # 정관 내용
@@ -474,29 +483,44 @@ class LegalAdvisor:
 
         return (jo_text, law_text, law_text_2, advice_text, self.abs_result, jus)
 
-        
-    def analyze(self):
+    def analyze_absolutes(self):
         #
-        # 준용 조항 재작성 및 변호사 조언 생성
+        # 절대적 기재사항 조언 생성
         #
+
+        logger.info("Generating absolute advice...")
+        if os.path.exists(self.abs_file):
+            self.abs_result = load_json(self.abs_file)
+        else:
+            start_time = time.time()
+            self.abs_result = self.process_abs_result()
+            save_to_json(self.abs_result, self.abs_file)
+            logger.info(f"Absolute advice time: {time.time() - start_time:.2f} seconds")
+
+    def get_absolute_result(self):
+        #
+        # 절대적 기재사항 조언 반환
+        #
+
+        if self.abs_result is None:
+            self.analyze_absolutes()
+
+        return self.abs_result
+
+    def analyze_relatives(self):
+        #
+        # 상대적 기재사항 조언 생성
+        #
+
         logger.info("Generating advice...")
         if os.path.exists(self.cache_file):
             logger.info(f"Cache file exists. Loading {self.cache_file}")
             df = pd.read_csv(self.cache_file)
 
             self.df_cache = df
-            self.abs_result = load_json(self.abs_file)
 
         else:
             logger.info("Cache file does not exist. Generating advice...")
-
-            logger.info("Loading vector data...")
-            self.load_doc_vectors()
-
-            logger.info("Generating absolute advice...")
-            start_time = time.time()
-            abs_result = self.process_abs_result()
-            logger.info(f"Absolute advice time: {time.time() - start_time:.2f} seconds")
 
             logger.info("Rewritting junyong...")
             self.rewritting_results = []
@@ -536,19 +560,18 @@ class LegalAdvisor:
             self.df_cache = df
 
             df.to_csv(self.cache_file, index=False)
-            self.abs_result = abs_result
 
-        is_analyzed = True
+        self.is_analyzed = True
         logger.info("Legal advisor is ready.")
 
-    def get_results(self):
+    def get_relative_result(self):
         """
         모든 결과를 반환하는 메소드
         """
         # 결과 분석
-        if not self.is_analyzed:
-            self.analyze()
-        
+        if self.df_cache is None:
+            self.analyze_relatives()
+
         output_list = []
 
         for idx, row in self.df_cache.iterrows():
@@ -567,6 +590,4 @@ class LegalAdvisor:
             }
             output_list.append(output_dict)
 
-        result_dict = {"rel_results": output_list, "abs_results": self.abs_result}
-
-        return result_dict
+        return output_list

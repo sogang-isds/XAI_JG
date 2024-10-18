@@ -220,7 +220,12 @@ def callback_result():
     dest_dir = os.path.join("tmp", uid)
     os.makedirs(dest_dir, exist_ok=True)
 
-    save_to_json(data, os.path.join(dest_dir, "result.json"))
+    if "abs_result" in data:
+        save_to_json(data, os.path.join(dest_dir, "abs_result.json"))
+    elif "rel_result" in data:
+        save_to_json(data, os.path.join(dest_dir, "rel_result.json"))
+    else:
+        save_to_json(data, os.path.join(dest_dir, "result.json"))
 
     return json_response(msg=ErrorCode.SUCCESS.msg, code=ErrorCode.SUCCESS.code)
 

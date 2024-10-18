@@ -59,11 +59,41 @@ def generate_advice_all(self, uid, file_path, callback_url, gpt_model=GPT_MODEL)
     cache_dir = os.path.join(APP_ROOT, "tmp", uid)
     advisor = LegalAdvisor(file_path, cache_dir=cache_dir, gpt_model=gpt_model)
 
+    # 절대적 기재사항 분석
+    absolute_result = advisor.get_absolute_result()
+
     data = {
         "uid": uid,
+        "abs_result": absolute_result,
     }
-    result = advisor.get_results()
-    data.update(result)
+
+    auth_token = ""
+
+    try:
+        response = requests.post(
+            callback_url,
+            headers={"Authorization": auth_token},
+            json=data,
+            verify=VERIFY_SSL,
+        )
+    except requests.exceptions.ConnectionError as e:
+        logger.error(f"({task_id}) ConnectionError: {e}, {callback_url}")
+        return False
+
+    # 200 OK
+    if response.status_code not in [200, 201]:
+        logger.error(
+            f"({task_id}) HTTP Error: {response.status_code} - {response.text}"
+        )
+        return False
+
+    # 상대적 기재사항 분석
+    relative_result = advisor.get_relative_result()
+
+    data = {
+        "uid": uid,
+        "rel_result": relative_result,
+    }
 
     auth_token = ""
 

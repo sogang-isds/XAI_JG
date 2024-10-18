@@ -133,6 +133,8 @@ def analyze():
 
     input_uid = request.form.get("uid")
     gpt_model = request.form.get("gpt_model", GPT_MODEL)
+    is_public_company = request.form.get("is_public_company")
+    is_public_company = True if is_public_company else False
 
     if mode == "test":
         file_path = "data/raw_text/1.txt"
@@ -186,7 +188,7 @@ def analyze():
     # call celery task
     advice_task = signature(
         advice_task_name,
-        args=(uid, out_file, callback_url, gpt_model),
+        args=(uid, out_file, callback_url, is_public_company, gpt_model),
         app=task,
         queue=CELERY_TASK_NAME,
     )

@@ -51,13 +51,20 @@ RETRY_WAIT = 10
 
 
 @app.task(bind=True)
-def generate_advice_all(self, uid, file_path, callback_url, gpt_model=GPT_MODEL):
+def generate_advice_all(
+    self, uid, file_path, callback_url, is_public_company=True, gpt_model=GPT_MODEL
+):
     # shorten the task_id
     task_id = self.request.id
     task_id = task_id[:8]
 
     cache_dir = os.path.join(APP_ROOT, "tmp", uid)
-    advisor = LegalAdvisor(file_path, cache_dir=cache_dir, gpt_model=gpt_model)
+    advisor = LegalAdvisor(
+        file_path,
+        is_public_company=is_public_company,
+        cache_dir=cache_dir,
+        gpt_model=gpt_model,
+    )
 
     # 절대적 기재사항 분석
     absolute_result = advisor.get_absolute_result()

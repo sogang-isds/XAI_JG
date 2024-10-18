@@ -25,6 +25,7 @@ class LegalAdvisor:
     def __init__(
         self,
         input_file,
+        is_public_company=True,
         cache_dir="tmp",
         gpt_model="gpt-4o",
         doc_vector_file="data/category_to_jo_result_embedding_0830.pkl",
@@ -35,6 +36,7 @@ class LegalAdvisor:
         self.cache_dir = cache_dir
         os.makedirs(self.cache_dir, exist_ok=True)
 
+        self.is_public_company = is_public_company
         self.doc_vector_file = doc_vector_file
         self.is_analyzed = False
         self.abs_result = None  # 절대적 기재사항 조언 결과
@@ -56,6 +58,16 @@ class LegalAdvisor:
         self.jo_text_list = list(self.input_jg.values())
 
         self.category_group_list = load_json("data/category_list.json")
+
+        self.public_category_list = [
+            "사외 이사의 선임",
+            "이사의 임기",
+            "이사의 수",
+            "감사위원회 설치",
+            "감사위원회위원 선임 및 해임 시 의결권 제한비율",
+            "주식매수선택권의 부여",
+            "이사회 결의에 의한 주식매수선택권 부여",
+        ]  # 상장사 처리를 위한 카테고리
 
         jg_sb_dict, ref_sb, rewritten_jg, sb_law = DataLoader.load_data()
         self.jg_sb_dict = jg_sb_dict
@@ -278,7 +290,21 @@ class LegalAdvisor:
             map_law_to_sb_dict(extract_clause_number(sb)), self.sb_law
         )
 
-        rel_result = self.law_llm.generate_relative_advice(jo_text, sb, sb_content)
+        #
+        # 상장사 여부에 따른 조건처리
+        #
+        public_condition = None
+
+        # 일부 카테고리에 대해 상장사 여부에 따라 다른 프롬프트를 제공
+        if category_result in self.public_category_list:
+            if self.is_public_company:
+                public_condition = True
+            else:
+                public_condition = False
+
+        rel_result = self.law_llm.generate_relative_advice(
+            jo_text, sb, sb_content, public_condition=public_condition
+        )
 
         return sb, sb_content, rel_result
 
@@ -482,6 +508,17 @@ class LegalAdvisor:
         jus = self.df_cache["적법 여부"][idx]
 
         return (jo_text, law_text, law_text_2, advice_text, self.abs_result, jus)
+
+    def analyze_all(self):
+        #
+        # 모든 결과를 반환하는 메소드
+        #
+
+        if self.abs_result is None:
+            self.analyze_absolutes()
+
+        if self.df_cache is None:
+            self.analyze_relatives()
 
     def analyze_absolutes(self):
         #

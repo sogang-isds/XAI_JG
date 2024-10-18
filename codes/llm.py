@@ -100,7 +100,7 @@ GENERATE_REL_ADVICE_PROMPT = """
 {sb_tmp}
 
 ######
-다음은 #사용자 정관 조항#과 그 분류, 분류에 따른 #관련 법령#이다. 너는 한국 법률 전문가로서 주어진 정관이 적절하게 작성되었는지 여부를 #관련 법령#과 비교하여 검토하여야 한다.
+다음은 #사용자 정관 조항#과 그 분류, 분류에 따른 #관련 법령#이다. 너는 한국 법률 전문가로서 주어진 정관이 적절하게 작성되었는지 여부를 #관련 법령#과 비교하여 검토하여야 한다. {company_type}
 #관련 상법#이 있는지 없는지 확인하라. 
 #관련 상법#이 모두 "관련 조항 없음" 으로 나타난 경우, "정관과 법령의 비교" 란에 "검색된 법령 없음" 으로 적어라. 그렇지 않다면 #사용자 정관 조항#에서 언급하는 것에 해당되는 모든 #관련 상법# 조항과 비교하여 적법성을 면밀히 판단하라. 법령이 규정한 내용을 확대 해석한 정관 조항은 법령 위반 소지사항이 우려되므로 수정을 제안하라. 적법하다고 판단하였더라도, 법에서 규정한 숫자나 값을 위배하지는 않았는지 #관련 법령#의 다른 부분을 확인하고 다시 한 번 검토하여 확실한 것만 "적법성"에 상세히 이유를 적어라. #사용자 정관 조항#이 여러 항으로 구분되어 있다 하더라도, 전체를 고려하며 한번에 모든 조언을 생성하라.
 "정관과 법령의 비교"에는 #관련 상법#의 어떤 부분이 #사용자 정관 조항#의 적법성을 판단하는데 사용되었는지만 간략하게 적고, "관련법령 존재 유무"는 "True"로 답하라. 만약 실질적으로 #관련 상법#의 내용이 #사용자 정관 조항#의 적법성을 판단하는데 관련이 없는 경우, 그 이유를 "정관과 법령의 비교"에 적고, "관련상법 존재 유무"는 "False"로 답하라.
@@ -164,7 +164,7 @@ CATEGORICAL_ADVICE_PROMPT = """
 셋째, 다른 정관 조항을 참조하지 않아도 되는 경우, 기존 정관과 상법과의 재검토 또는 재작성은 하지 않아야 한다.
 수정사항이 없을 경우, 반드시 "수정사항이 없습니다."라는 문구를 포함시켜야 한다.
 
-만약 특정 변호사 조언에 수정이 필요하고 다른 정관 조항을 참고해야 한다면, 형식에 맞춰 친절하게 답하라.
+만약 특정 변호사 조언에 수정이 필요하고 다른 정관 조항을 참고해야 한다면, 형식에 맞춰 친절하게 답해야하며, 중복되서는 안 된다.
 
 {format_instructions}
 """
@@ -235,7 +235,7 @@ class LawAdvisorLLM:
 
         return result["answer"]
 
-    def generate_relative_advice(self, jg, sb, sb_tmp):
+    def generate_relative_advice(self, jg, sb, sb_tmp, public_condition=None):
         """
         상대적 기재사항에 대한 LLM 조언 생성
         """
@@ -243,6 +243,14 @@ class LawAdvisorLLM:
         current_class_name = self.__class__.__name__
         current_method_name = inspect.currentframe().f_code.co_name
 
+        if public_condition is None: # 상장사 여부에 따른 조건적 프롬프트
+            company_type = ""
+        else:
+            if public_condition:
+                company_type = "본 회사는 <상장 회사>라는 것을 고려하라."
+            else:
+                company_type = "본 회사는 <비상장 회사>라는 것을 고려하라."
+            
         response_schemas = [
             ResponseSchema(name="적법성", description="이유를 적어야 한다."),
             ResponseSchema(
@@ -283,7 +291,7 @@ class LawAdvisorLLM:
             }
         )
 
-        result = chain.invoke({"jg": jg, "sb": sb, "sb_tmp": sb_tmp})
+        result = chain.invoke({"jg": jg, "sb": sb, "sb_tmp": sb_tmp, "company_type": company_type})
         logger.debug(f"{current_class_name}.{current_method_name} - result: {result}")
 
         return result
@@ -398,9 +406,9 @@ class LawAdvisorLLM:
         current_method_name = inspect.currentframe().f_code.co_name
 
         class Advice(BaseModel):
-            to_modify_title: str = Field(description="수정이 필요한 정관 조항의 제목")
-            reference_title: str = Field(description="참고 정관 조항의 제목")
-            reason: str = Field(description="이유")
+            to_modify_title: str = Field(description="반드시 수정이 필요한 정관 조항의 제목을 가져와야 한다.")
+            reference_title: str = Field(description="반드시 수정 시 참고한 정관 조항의 제목을 가져와야 한다.")
+            reason: str = Field(description="반드시 이유를 함께 작성해야 한다.")
 
         class Advices(BaseModel):
             Advices: List[Advice] = Field(description="list of advice")

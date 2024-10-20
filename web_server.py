@@ -42,6 +42,7 @@ from config import (
 from utils.splitter import JeongguanSplitterText
 from utils.utils import (
     allowed_file,
+    convert_to_bool,
     json_response_element,
     json_response,
     read_file,
@@ -133,8 +134,8 @@ def analyze():
 
     input_uid = request.form.get("uid")
     gpt_model = request.form.get("gpt_model", GPT_MODEL)
-    is_public_company = request.form.get("is_public_company")
-    is_public_company = True if is_public_company else False
+    is_public_company = request.form.get("is_public_company", False)
+    is_public_company = convert_to_bool(is_public_company)
 
     if mode == "test":
         file_path = "data/raw_text/1.txt"
@@ -188,7 +189,14 @@ def analyze():
     # call celery task
     advice_task = signature(
         advice_task_name,
-        args=(uid, out_file, callback_url, paragraphs_idxs, is_public_company, gpt_model),
+        args=(
+            uid,
+            out_file,
+            callback_url,
+            paragraphs_idxs,
+            is_public_company,
+            gpt_model,
+        ),
         app=task,
         queue=CELERY_TASK_NAME,
     )
@@ -238,21 +246,25 @@ def get_result():
     UI에서 결과를 확인하기 위한 API (for demo)
     :return:
     """
-    uid = request.args.get('uid')
-    
-    if not uid:
-        return json_response(msg=ErrorCode.INVALID_PARAMETER.msg, code=ErrorCode.INVALID_PARAMETER.code)
+    uid = request.args.get("uid")
 
-    dest_dir = os.path.join('tmp', uid)
-    result_file = os.path.join(dest_dir, 'result.json')
-    
+    if not uid:
+        return json_response(
+            msg=ErrorCode.INVALID_PARAMETER.msg, code=ErrorCode.INVALID_PARAMETER.code
+        )
+
+    dest_dir = os.path.join("tmp", uid)
+    result_file = os.path.join(dest_dir, "result.json")
+
     # 파일이 존재하지 않을 경우
     if not os.path.exists(result_file):
         return json_response(msg=ErrorCode.NO_RESULT.msg, code=ErrorCode.NO_RESULT.code)
-    
+
     result = load_json(result_file)
-    
-    return json_response(msg=ErrorCode.SUCCESS.msg, code=ErrorCode.SUCCESS.code, data=result)
+
+    return json_response(
+        msg=ErrorCode.SUCCESS.msg, code=ErrorCode.SUCCESS.code, data=result
+    )
 
 
 app.register_blueprint(xai)

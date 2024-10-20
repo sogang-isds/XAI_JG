@@ -2,6 +2,7 @@ import pickle
 import shutil
 
 from celery import Celery, signature
+import requests
 
 from error_code import ErrorCode, ErrorElement
 from logger import logger
@@ -49,6 +50,8 @@ from utils.utils import (
     load_json,
     save_to_json,
 )
+
+VERIFY_SSL = False if DEBUG else True
 
 logger.info("Start XAI_Law Web Server!")
 
@@ -207,7 +210,7 @@ def analyze():
 
     if input_uid is None:
         outputs["document"] = document
-        outputs["doc_paragraphs"] = paragraphs_list
+        # outputs["doc_paragraphs"] = paragraphs_list
 
     # save outputs to json (for later test)
     outputs_path = os.path.join(tmp_path, "outputs.json")
@@ -216,6 +219,57 @@ def analyze():
     return json_response(
         msg=ErrorCode.SUCCESS.msg, code=ErrorCode.SUCCESS.code, data=outputs
     )
+
+
+@xai.route("/callback_test", methods=["POST"])
+def callback_test():
+    callback_url = request.form.get("callback_url", DEFAULT_CALLBACK_URL)
+    uid = request.form.get("uid")
+
+    if not uid:
+        return json_response(
+            msg=ErrorCode.INVALID_PARAMETER.msg, code=ErrorCode.INVALID_PARAMETER.code
+        )
+
+    dest_dir = os.path.join("tmp", uid)
+    abs_result_file = os.path.join(dest_dir, "abs_result.json")
+    abs_result = load_json(abs_result_file)
+
+    rel_result_file = os.path.join(dest_dir, "rel_result.json")
+    rel_result = load_json(rel_result_file)
+
+    def callback_post(data, callback_url):
+        # call callback url
+        auth_token = ""
+
+        try:
+            response = requests.post(
+                callback_url,
+                headers={"Authorization": auth_token},
+                json=data,
+                verify=VERIFY_SSL,
+            )
+        except requests.exceptions.ConnectionError as e:
+            logger.error(f"(ConnectionError: {e}, {callback_url}")
+            return False
+
+        # 200 OK
+        if response.status_code not in [200, 201]:
+            logger.error(f"(HTTP Error: {response.status_code} - {response.text}")
+            return False
+
+        return True
+
+    if not callback_post(abs_result, callback_url):
+        return json_response(
+            msg=ErrorCode.CALLBACK_ERROR.msg, code=ErrorCode.CALLBACK_ERROR.code
+        )
+    if not callback_post(rel_result, callback_url):
+        return json_response(
+            msg=ErrorCode.CALLBACK_ERROR.msg, code=ErrorCode.CALLBACK_ERROR.code
+        )
+
+    return json_response(msg=ErrorCode.SUCCESS.msg, code=ErrorCode.SUCCESS.code)
 
 
 @xai.route("/callback_result", methods=["POST"])
@@ -231,11 +285,11 @@ def callback_result():
     os.makedirs(dest_dir, exist_ok=True)
 
     if "abs_result" in data:
-        save_to_json(data, os.path.join(dest_dir, "abs_result.json"))
+        save_to_json(data, os.path.join(dest_dir, "abs_result_callback.json"))
     elif "rel_result" in data:
-        save_to_json(data, os.path.join(dest_dir, "rel_result.json"))
+        save_to_json(data, os.path.join(dest_dir, "rel_result_callback.json"))
     else:
-        save_to_json(data, os.path.join(dest_dir, "result.json"))
+        save_to_json(data, os.path.join(dest_dir, "result_callback.json"))
 
     return json_response(msg=ErrorCode.SUCCESS.msg, code=ErrorCode.SUCCESS.code)
 

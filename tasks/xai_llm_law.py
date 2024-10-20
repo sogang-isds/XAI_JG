@@ -6,7 +6,7 @@ from openai import RateLimitError
 
 from codes.legal_advisor import LegalAdvisor
 from utils.splitter import find_title_idx_in_document
-from utils.utils import load_json
+from utils.utils import load_json, save_to_json
 
 logger = get_task_logger(__name__)
 
@@ -73,6 +73,9 @@ def generate_advice_all(
         "uid": uid,
         "abs_result": absolute_result,
     }
+    
+    # 파일 저장
+    save_to_json(data, os.path.join(cache_dir, "abs_result.json"))
 
     auth_token = ""
 
@@ -102,6 +105,9 @@ def generate_advice_all(
         "rel_result": relative_result,
         "paragraph_idxs": paragraphs_idxs,
     }
+    
+    # 파일 저장
+    save_to_json(data, os.path.join(cache_dir, "rel_result.json"))
 
     auth_token = ""
 

@@ -19,6 +19,7 @@ class ErrorCode():
 
     NOT_EXIST_UID = ErrorElement(150, 'uid does not exist')
     NO_RESULT = ErrorElement(151, 'No result')
+    CALLBACK_ERROR = ErrorElement(151, 'Callback error')
 
     INVALID_DOCUMENT = ErrorElement(160, 'Invalid document')
 

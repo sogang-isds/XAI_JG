@@ -6,7 +6,7 @@ from openai import RateLimitError
 
 from codes.legal_advisor import LegalAdvisor
 from utils.splitter import find_title_idx_in_document
-from utils.utils import load_json
+from utils.utils import load_json, save_to_json
 
 logger = get_task_logger(__name__)
 
@@ -52,7 +52,13 @@ RETRY_WAIT = 10
 
 @app.task(bind=True)
 def generate_advice_all(
-    self, uid, file_path, callback_url, paragraphs_idxs, is_public_company=True, gpt_model=GPT_MODEL
+    self,
+    uid,
+    file_path,
+    callback_url,
+    paragraphs_idxs,
+    is_public_company=True,
+    gpt_model=GPT_MODEL,
 ):
     # shorten the task_id
     task_id = self.request.id
@@ -73,6 +79,9 @@ def generate_advice_all(
         "uid": uid,
         "abs_result": absolute_result,
     }
+
+    # 파일 저장
+    save_to_json(data, os.path.join(cache_dir, "abs_result.json"))
 
     auth_token = ""
 
@@ -97,11 +106,13 @@ def generate_advice_all(
     # 상대적 기재사항 분석
     relative_result = advisor.get_relative_result()
 
-    data = {
-        "uid": uid,
-        "rel_result": relative_result,
-        "paragraph_idxs": paragraphs_idxs,
-    }
+    for idxs, result in zip(paragraphs_idxs, relative_result):
+        result["document_idx"] = idxs
+
+    data = {"uid": uid, "rel_result": relative_result}
+
+    # 파일 저장
+    save_to_json(data, os.path.join(cache_dir, "rel_result.json"))
 
     auth_token = ""
 

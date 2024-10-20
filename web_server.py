@@ -2,6 +2,7 @@ import pickle
 import shutil
 
 from celery import Celery, signature
+import requests
 
 from error_code import ErrorCode, ErrorElement
 from logger import logger
@@ -42,12 +43,15 @@ from config import (
 from utils.splitter import JeongguanSplitterText
 from utils.utils import (
     allowed_file,
+    convert_to_bool,
     json_response_element,
     json_response,
     read_file,
     load_json,
     save_to_json,
 )
+
+VERIFY_SSL = False if DEBUG else True
 
 logger.info("Start XAI_Law Web Server!")
 
@@ -133,8 +137,8 @@ def analyze():
 
     input_uid = request.form.get("uid")
     gpt_model = request.form.get("gpt_model", GPT_MODEL)
-    is_public_company = request.form.get("is_public_company")
-    is_public_company = True if is_public_company else False
+    is_public_company = request.form.get("is_public_company", False)
+    is_public_company = convert_to_bool(is_public_company)
 
     if mode == "test":
         file_path = "data/raw_text/1.txt"
@@ -188,7 +192,14 @@ def analyze():
     # call celery task
     advice_task = signature(
         advice_task_name,
-        args=(uid, out_file, callback_url, paragraphs_idxs, is_public_company, gpt_model),
+        args=(
+            uid,
+            out_file,
+            callback_url,
+            paragraphs_idxs,
+            is_public_company,
+            gpt_model,
+        ),
         app=task,
         queue=CELERY_TASK_NAME,
     )
@@ -199,7 +210,7 @@ def analyze():
 
     if input_uid is None:
         outputs["document"] = document
-        outputs["doc_paragraphs"] = paragraphs_list
+        # outputs["doc_paragraphs"] = paragraphs_list
 
     # save outputs to json (for later test)
     outputs_path = os.path.join(tmp_path, "outputs.json")
@@ -208,6 +219,57 @@ def analyze():
     return json_response(
         msg=ErrorCode.SUCCESS.msg, code=ErrorCode.SUCCESS.code, data=outputs
     )
+
+
+@xai.route("/callback_test", methods=["POST"])
+def callback_test():
+    callback_url = request.form.get("callback_url", DEFAULT_CALLBACK_URL)
+    uid = request.form.get("uid")
+
+    if not uid:
+        return json_response(
+            msg=ErrorCode.INVALID_PARAMETER.msg, code=ErrorCode.INVALID_PARAMETER.code
+        )
+
+    dest_dir = os.path.join("tmp", uid)
+    abs_result_file = os.path.join(dest_dir, "abs_result.json")
+    abs_result = load_json(abs_result_file)
+
+    rel_result_file = os.path.join(dest_dir, "rel_result.json")
+    rel_result = load_json(rel_result_file)
+
+    def callback_post(data, callback_url):
+        # call callback url
+        auth_token = ""
+
+        try:
+            response = requests.post(
+                callback_url,
+                headers={"Authorization": auth_token},
+                json=data,
+                verify=VERIFY_SSL,
+            )
+        except requests.exceptions.ConnectionError as e:
+            logger.error(f"(ConnectionError: {e}, {callback_url}")
+            return False
+
+        # 200 OK
+        if response.status_code not in [200, 201]:
+            logger.error(f"(HTTP Error: {response.status_code} - {response.text}")
+            return False
+
+        return True
+
+    if not callback_post(abs_result, callback_url):
+        return json_response(
+            msg=ErrorCode.CALLBACK_ERROR.msg, code=ErrorCode.CALLBACK_ERROR.code
+        )
+    if not callback_post(rel_result, callback_url):
+        return json_response(
+            msg=ErrorCode.CALLBACK_ERROR.msg, code=ErrorCode.CALLBACK_ERROR.code
+        )
+
+    return json_response(msg=ErrorCode.SUCCESS.msg, code=ErrorCode.SUCCESS.code)
 
 
 @xai.route("/callback_result", methods=["POST"])
@@ -223,11 +285,11 @@ def callback_result():
     os.makedirs(dest_dir, exist_ok=True)
 
     if "abs_result" in data:
-        save_to_json(data, os.path.join(dest_dir, "abs_result.json"))
+        save_to_json(data, os.path.join(dest_dir, "abs_result_callback.json"))
     elif "rel_result" in data:
-        save_to_json(data, os.path.join(dest_dir, "rel_result.json"))
+        save_to_json(data, os.path.join(dest_dir, "rel_result_callback.json"))
     else:
-        save_to_json(data, os.path.join(dest_dir, "result.json"))
+        save_to_json(data, os.path.join(dest_dir, "result_callback.json"))
 
     return json_response(msg=ErrorCode.SUCCESS.msg, code=ErrorCode.SUCCESS.code)
 
@@ -238,21 +300,25 @@ def get_result():
     UI에서 결과를 확인하기 위한 API (for demo)
     :return:
     """
-    uid = request.args.get('uid')
-    
-    if not uid:
-        return json_response(msg=ErrorCode.INVALID_PARAMETER.msg, code=ErrorCode.INVALID_PARAMETER.code)
+    uid = request.args.get("uid")
 
-    dest_dir = os.path.join('tmp', uid)
-    result_file = os.path.join(dest_dir, 'result.json')
-    
+    if not uid:
+        return json_response(
+            msg=ErrorCode.INVALID_PARAMETER.msg, code=ErrorCode.INVALID_PARAMETER.code
+        )
+
+    dest_dir = os.path.join("tmp", uid)
+    result_file = os.path.join(dest_dir, "result.json")
+
     # 파일이 존재하지 않을 경우
     if not os.path.exists(result_file):
         return json_response(msg=ErrorCode.NO_RESULT.msg, code=ErrorCode.NO_RESULT.code)
-    
+
     result = load_json(result_file)
-    
-    return json_response(msg=ErrorCode.SUCCESS.msg, code=ErrorCode.SUCCESS.code, data=result)
+
+    return json_response(
+        msg=ErrorCode.SUCCESS.msg, code=ErrorCode.SUCCESS.code, data=result
+    )
 
 
 app.register_blueprint(xai)

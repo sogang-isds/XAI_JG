@@ -84,7 +84,7 @@ sequenceDiagram
 
 ## Callback 정의
 
-callback은 `/analyze` 요청 시 `callback_url` 변수에 설정한 URL로 응답을 합니다. 응답의 형식은 아래와 같습니다.
+callback은 `/analyze` 요청 시 `callback_url` 변수에 설정한 URL로 응답을 합니다. callback은 절대적 기재사항이 먼저 응답된 후, 상대적 기재사항이 나중에 응답됩니다. 응답의 형식은 아래와 같습니다.
 
 - **Method**: `POST`
 
@@ -93,14 +93,56 @@ callback은 `/analyze` 요청 시 `callback_url` 변수에 설정한 URL로 응�
   - **Type**: `Content-Type: application/json`
 
   - **절대적 기재사항 callback**
-    - `uid`: `/analyze` 요청시 생성된 고유값
-    - `abs_result`: 절대적 기재사항 결과
-  - **상대적 기재사항 callback**
-    - `uid`: `/analyze` 요청시 생성된 고유값
-    - `rel_result`: 상대적 기재사항 결과
-    - `paragraph_idxs`: document에 해당하는 각 문단의 index 정보를 출력
 
-callback은 절대적 기재사항이 먼저 응답된 후, 상대적 기재사항이 나중에 응답됩니다.
+    - `uid`: `/analyze` 요청시 생성된 고유값
+
+    - `abs_result`: 절대적 기재사항 결과
+
+      - ```json
+        {
+            "목적": "기재되지 않음",
+            "상호": "기재되지 않음",
+            "회사가 발행할 주식의 총수": "일십육억주",
+            "액면주식을 발행하는 경우 1주의 금액": "오천원",
+            "회사의 설립시에 발행하는 주식의 총수": "기재되지 않음",
+            "본점의 소재지": "서울특별시",
+            "회사가 공고를 하는 방법": "회사의 인터넷 홈페이지(http://www.truefriend.com)에 게재, 부득이한 경우 한국경제신문과 매일경제신문에 게재",
+            "발기인의 성명, 주소, 주민등록번호": "기재되지 않음",
+            "최종 적법 여부": "부적법 (목적, 상호, 회사의 설립시에 발행하는 주식의 총수, 발기인의 성명 및 주소가 기재되지 않음)"
+        }
+        ```
+
+  - **상대적 기재사항 callback**
+
+    - `uid`: `/analyze` 요청시 생성된 고유값
+
+    - `rel_result`: 상대적 기재사항 결과(list)
+
+      - `paragraph`: 문단 내용
+
+      - `related_law`: 상법
+
+      - `related_law2`: 상법 시행령
+
+      - `legal_advice`: 변호사 조언 내용
+
+      - `legality`: 적접 여부(적법, 부적법)
+
+      - `document_idx`: document에 해당하는 인덱스 정보를 `[i, j]`를 출력( 참고:`document[i][j]`)
+
+      - ```json
+        {
+            "paragraph": "제1조(상호) 이 회사는 한국투자증권주식회사(이하 “회사”라 한다)라 한다. 영문으로는 Korea Investment & Securities Co., Ltd.(약칭 “KIS”)라 한다.",
+            "related_law": "제19조(회사의 상호)\n회사의 상호에는 그 종류에 따라 합명회사, 합자회사, 유한책임회사, 주식회사 또는 유한회사의 문자를 사용하여야 한다.",
+            "related_law2": "\n",
+            "legal_advice": "정관은 관련 법령에 적합하게 작성되어 있습니다 -입니다.",
+            "legality": "적법",
+            "document_idx": [
+                0,
+                0
+            ]
+        
+        ```
 
 ### Callback 테스트
 

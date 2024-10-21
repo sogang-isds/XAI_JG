@@ -24,7 +24,8 @@ def filter_jo_text(jo_text_list):
 class LegalAdvisor:
     def __init__(
         self,
-        input_file,
+        input_file=None,
+        input_data=None,
         is_public_company=True,
         cache_dir="tmp",
         gpt_model="gpt-4o",
@@ -51,10 +52,15 @@ class LegalAdvisor:
         self.advice_cache_file = os.path.join(self.cache_dir, "advice_cache.pkl")
         self.rewrite_cache_file = os.path.join(self.cache_dir, "rewrite_cache.pkl")
 
-        #
+        """
         # 데이터 로드
-        #
-        self.input_jg = load_json(input_file)
+        """
+        if input_data:
+            self.input_jg = input_data
+        elif input_file:
+            self.input_jg = load_json(input_file)
+        else:
+            raise ValueError("input_data 또는 input_file 중 하나를 제공해야 합니다.")
         self.jo_text_list = list(self.input_jg.values())
 
         self.category_group_list = load_json("data/category_list.json")
@@ -148,11 +154,13 @@ class LegalAdvisor:
         ]
 
         abs_jo = ""
+        self.abs_indices = []
 
         for idx, categories in enumerate(category_list):
             for cate in categories.split("#"):
                 if cate in abs_cate_list:
                     abs_jo += "#" + self.jo_text_list[idx] + "\n"
+                    self.abs_indices.append(idx)
 
         abs_result = self.law_llm.generate_absolute_advice(abs_jo)
 
@@ -290,9 +298,9 @@ class LegalAdvisor:
             map_law_to_sb_dict(extract_clause_number(sb)), self.sb_law
         )
 
-        #
+        """
         # 상장사 여부에 따른 조건처리
-        #
+        """
         public_condition = None
 
         # 일부 카테고리에 대해 상장사 여부에 따라 다른 프롬프트를 제공
@@ -506,13 +514,14 @@ class LegalAdvisor:
         law_text_2 = self.df_cache["관련 상법시행령"][idx]
         advice_text = self.df_cache["총평"][idx]  # 변호사 조언
         jus = self.df_cache["적법 여부"][idx]
+        combined_law_text = f"[상법]\n{law_text}\n\n[상법시행령]\n{law_text_2}"
 
-        return (jo_text, law_text, law_text_2, advice_text, self.abs_result, jus)
+        return (jo_text, combined_law_text, advice_text, self.abs_result, jus)
 
     def analyze_all(self):
-        #
+        """
         # 모든 결과를 반환하는 메소드
-        #
+        """
 
         if self.abs_result is None:
             self.analyze_absolutes()
@@ -521,9 +530,9 @@ class LegalAdvisor:
             self.analyze_relatives()
 
     def analyze_absolutes(self):
-        #
+        """
         # 절대적 기재사항 조언 생성
-        #
+        """
 
         logger.info("Generating absolute advice...")
         if os.path.exists(self.abs_file):
@@ -534,10 +543,10 @@ class LegalAdvisor:
             save_to_json(self.abs_result, self.abs_file)
             logger.info(f"Absolute advice time: {time.time() - start_time:.2f} seconds")
 
-    def get_absolute_result(self):
-        #
+    def get_absolute_result(self, gradio_update_fn=None):
+        """
         # 절대적 기재사항 조언 반환
-        #
+        """
 
         if self.abs_result is None:
             self.analyze_absolutes()
@@ -545,9 +554,9 @@ class LegalAdvisor:
         return self.abs_result
 
     def analyze_relatives(self):
-        #
+        """
         # 상대적 기재사항 조언 생성
-        #
+        """
 
         logger.info("Generating advice...")
         if os.path.exists(self.cache_file):

@@ -7,9 +7,27 @@ from rank_bm25 import BM25Okapi
 from transformers import AutoTokenizer
 from sklearn.preprocessing import MinMaxScaler
 from sklearn.metrics.pairwise import cosine_similarity
-
+from docx import Document
 from common import APP_ROOT
 
+def extract_text_from_docx(docx_path):
+    """
+    입력된 워드 파일을 txt 파일 형식으로 변환
+
+    input:
+        file_content: 워드 파일
+
+    output:
+        clauses: 정관 텍스트 파일
+    """
+
+    document = Document(docx_path)
+
+    extracted_text = ""
+    for paragraph in document.paragraphs:
+        extracted_text += paragraph.text + "\n"
+
+    return extracted_text
 
 def txt_to_json(file_content):
     """

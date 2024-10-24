@@ -306,36 +306,36 @@ class LawAdvisorLLM:
 
         response_schemas = [
             ResponseSchema(
-                name="목적", description="The answer to the user's question."
+                name="purpose", description="목적"
             ),
             ResponseSchema(
-                name="상호", description="The answer to the user's question."
+                name="company_name", description="상호"
             ),
             ResponseSchema(
-                name="회사가 발행할 주식의 총수",
-                description="The answer to the user's question.",
+                name="total_shares",
+                description="회사가 발행할 주식의 총수",
             ),
             ResponseSchema(
-                name="액면주식을 발행하는 경우 1주의 금액",
-                description="The answer to the user's question.",
+                name="par_value_per_share",
+                description="액면주식을 발행하는 경우 1주의 금액",
             ),
             ResponseSchema(
-                name="회사의 설립시에 발행하는 주식의 총수",
-                description="The answer to the user's question.",
+                name="initial_shares",
+                description="회사의 설립시에 발행하는 주식의 총수",
             ),
             ResponseSchema(
-                name="본점의 소재지", description="The answer to the user's question."
+                name="company_location", description="본점의 소재지"
             ),
             ResponseSchema(
-                name="회사가 공고를 하는 방법",
-                description="The answer to the user's question.",
+                name="announcement_method",
+                description="회사가 공고를 하는 방법",
             ),
             ResponseSchema(
-                name="발기인의 성명, 주소, 주민등록번호",
-                description="The answer to the user's question.",
+                name="founder_info",
+                description="발기인의 성명, 주소, 주민등록번호",
             ),
             ResponseSchema(
-                name="최종 적법 여부", description="The answer to the user's question."
+                name="legal_compliance", description="최종 적법 여부(적법할 경우 'legal', 적법하지 않을 경우 'illegal')"
             ),
         ]
         output_parser = StructuredOutputParser.from_response_schemas(response_schemas)

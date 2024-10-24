@@ -100,15 +100,15 @@ callback은 `/analyze` 요청 시 `callback_url` 변수에 설정한 URL로 응�
 
       - ```json
         {
-            "목적": "기재되지 않음",
-            "상호": "기재되지 않음",
-            "회사가 발행할 주식의 총수": "일십육억주",
-            "액면주식을 발행하는 경우 1주의 금액": "오천원",
-            "회사의 설립시에 발행하는 주식의 총수": "기재되지 않음",
-            "본점의 소재지": "서울특별시",
-            "회사가 공고를 하는 방법": "회사의 인터넷 홈페이지(http://www.truefriend.com)에 게재, 부득이한 경우 한국경제신문과 매일경제신문에 게재",
-            "발기인의 성명, 주소, 주민등록번호": "기재되지 않음",
-            "최종 적법 여부": "부적법 (목적, 상호, 회사의 설립시에 발행하는 주식의 총수, 발기인의 성명 및 주소가 기재되지 않음)"
+            "purpose": "기재되지 않음",
+            "company_name": "기재되지 않음",
+            "total_shares": "일십육억주",
+            "par_value_per_share": "오천원",
+            "initial_shares": "기재되지 않음",
+            "company_location": "서울특별시",
+            "announcement_method": "회사의 인터넷 홈페이지(http://www.truefriend.com)에 게재, 부득이한 경우 한국경제신문과 매일경제신문에 게재",
+            "founder_info": "기재되지 않음",
+            "legal_compliance": "부적법 (목적, 상호, 회사의 설립시에 발행하는 주식의 총수, 발기인의 성명 및 주소가 기재되지 않음)"
         }
         ```
 
@@ -126,7 +126,7 @@ callback은 `/analyze` 요청 시 `callback_url` 변수에 설정한 URL로 응�
 
       - `legal_advice`: 변호사 조언 내용
 
-      - `legality`: 적접 여부(적법, 부적법)
+      - `legality`: 적접 여부(legal: 적법, illegal: 부적법, review: 검토 필요)
 
       - `document_idx`: document에 해당하는 인덱스 정보를 `[i, j]`를 출력( 참고:`document[i][j]`)
 

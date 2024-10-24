@@ -128,7 +128,6 @@ GENERATE_ABS_ADVICE_PROMPT = """
 ######
 
 위 상법 제289조의 1항에 해당하는 내용들이 모두 기재 되어있는지 여부 및 각 항목에 해당하는 [item]을 요약하여 출력하시오. 이 때, 발기인의 주민등록번호는 작성하지 않아도 됩니다.
-최종 적법여부에서는 어느 항목이 존재하지 않는지 확인하고 상법 제289조에 따라 추가해야할 조항이 있다면 해당 조항의 예시를 안내하시오.
 
 {format_instructions}
 """
@@ -271,7 +270,7 @@ class LawAdvisorLLM:
             ),
             ResponseSchema(
                 name="적법 여부",
-                description="총평을 보고 주어진 정관이 적법할 경우 '적법', 적법하지 않을 경우 '부적법', 법에 저촉되진 않으나 변호사의 확인이 필요하다고 판단할 경우 '확인 필요'라고 답해야 한다.",
+                description="총평을 보고 주어진 정관이 적법할 경우 'legal', 적법하지 않을 경우 'illegal', 법에 저촉되진 않으나 변호사의 확인이 필요하다고 판단할 경우 'review'라고 답해야 한다.",
             ),
         ]
         output_parser = StructuredOutputParser.from_response_schemas(response_schemas)
@@ -335,7 +334,7 @@ class LawAdvisorLLM:
                 description="발기인의 성명, 주소, 주민등록번호",
             ),
             ResponseSchema(
-                name="legal_compliance", description="최종 적법 여부(적법할 경우 'legal', 적법하지 않을 경우 'illegal')"
+                name="legal_compliance", description="어느 항목이 존재하지 않는지 확인하고 상법 제289조에 따라 추가해야할 조항이 있다면 해당 조항의 예시를 안내"
             ),
         ]
         output_parser = StructuredOutputParser.from_response_schemas(response_schemas)
@@ -455,7 +454,7 @@ class LawAdvisorLLM:
             ),
             ResponseSchema(
                 name="최종 적법 여부",
-                description="최종적으로 수정된 변호사 조언을 확인하고 '최종 적법 여부'에 주어진 정관이 적법할 경우 '적법', 적법하지 않은 경우 '부적법', 법에 저촉되진 않으나 변호사의 확인이 필요하다고 판단할 경우 '확인 필요'라고 답하라.",
+                description="최종적으로 수정된 변호사 조언을 확인하고 '최종 적법 여부'에 주어진 정관이 적법할 경우 'legal', 적법하지 않은 경우 'illegal', 법에 저촉되진 않으나 변호사의 확인이 필요하다고 판단할 경우 'review'라고 답하라.",
             ),
         ]
         output_parser = StructuredOutputParser.from_response_schemas(response_schemas)

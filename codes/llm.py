@@ -306,10 +306,10 @@ class LawAdvisorLLM:
 
         response_schemas = [
             ResponseSchema(
-                name="purpose", description="목적"
+                name="purpose", description="회사의 목적"
             ),
             ResponseSchema(
-                name="company_name", description="상호"
+                name="company_name", description="회사의 상호 및 명칭"
             ),
             ResponseSchema(
                 name="total_shares",
@@ -317,7 +317,7 @@ class LawAdvisorLLM:
             ),
             ResponseSchema(
                 name="par_value_per_share",
-                description="액면주식을 발행하는 경우 1주의 금액",
+                description="회사가 액면주식을 발행하는 경우 1주의 금액",
             ),
             ResponseSchema(
                 name="initial_shares",

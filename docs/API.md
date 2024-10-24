@@ -118,7 +118,9 @@ callback은 `/analyze` 요청 시 `callback_url` 변수에 설정한 URL로 응�
 
       - `legal_advice`: 부적법한 경우에만 출력
 
-      - ```json
+      - **출력 예:**
+
+        ```json
         {
             "purpose": "회사는 자본시장과 금융투자업에 관한 법률에서 정하는 금융투자업을 영위함을 목적으로 한다.",
             "company_name": "한국투자증권주식회사 (Korea Investment & Securities Co., Ltd.)",
@@ -149,20 +151,25 @@ callback은 `/analyze` 요청 시 `callback_url` 변수에 설정한 URL로 응�
 
       - `legality`: 적접 여부(legal: 적법, illegal: 부적법, review: 검토 필요)
 
-      - `document_idx`: document에 해당하는 인덱스 정보를 `[i, j]`를 출력( 참고:`document[i][j]`)
+      - `document_idx`: document에 해당하는 인덱스 정보를 `[i, j]`를 출력( 참고:`document[i][j]`
 
-      - ```json
-        {
+      - **출력 예:**
+
+        ```json
+        [
+          {
             "paragraph": "제1조(상호) 이 회사는 한국투자증권주식회사(이하 “회사”라 한다)라 한다. 영문으로는 Korea Investment & Securities Co., Ltd.(약칭 “KIS”)라 한다.",
-            "related_law": "제19조(회사의 상호)\n회사의 상호에는 그 종류에 따라 합명회사, 합자회사, 유한책임회사, 주식회사 또는 유한회사의 문자를 사용하여야 한다.",
+            "related_law": "제19조(회사의 상호)\n회사의 상호에는 그 종류에 따라 합명회사, 합자회사, 유한책임회사, 주식회사 또는 유한회사의 문자를 사용하여야 한
+        다.",
             "related_law2": "\n",
-            "legal_advice": "정관은 관련 법령에 적합하게 작성되어 있습니다 -입니다.",
-            "legality": "적법",
+            "legal_advice": "사용자 정관 조항은 상법 제19조에 따라 주식회사의 문자를 상호에 포함하고 있어 적법합니다. 따라서 별도의 수정사항은 없습니다.",
+            "legality": "legal",
             "document_idx": [
                 0,
                 0
             ]
-        
+        	}
+        ]
         ```
 
 ### Callback 테스트

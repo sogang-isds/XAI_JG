@@ -10,8 +10,8 @@ API의 동작의 순서는 아래와 같습니다.
 
 ```mermaid
 sequenceDiagram
-	autonumber
-	actor A as client
+  autonumber
+  actor A as client
   participant API Server
   participant Message Queue
   participant JG Worker
@@ -57,14 +57,14 @@ sequenceDiagram
 
         ```json
         [
-        	{
+          {
             "title": "제 1장 총 칙",
             "content": "제 1조(상호)..."
-        	},
-        	{
+          },
+          {
             "title": "제 2장 주식과 주권",
             "content": "제 5조(주식의 총수)..."
-        	}
+          }
         ]
         ```
 
@@ -96,19 +96,40 @@ callback은 `/analyze` 요청 시 `callback_url` 변수에 설정한 URL로 응�
 
     - `uid`: `/analyze` 요청시 생성된 고유값
 
-    - `abs_result`: 절대적 기재사항 결과
+    - `abs_result`: 절대적 기재사항 결과(dictionary)
+
+      - `purpose`: 회사의 목적
+
+      - `company_name`: 회사의 상호 및 명칭
+
+      - `total_shares`: 회사가 발행할 주식의 총수
+
+      - `par_value_per_share`: 회사가 액면주식을 발행하는 경우 1주의 금액
+
+      - `initial_shares`: 회사의 설립시에 발행하는 주식의 총수
+
+      - `company_location`: 본점의 소재지
+
+      - `announcement_method`: 회사가 공고를 하는 방법
+
+      - `founder_info`: 발기인의 성명, 주소, 주민등록번호
+
+      - `legality`: 적접 여부(legal: 적법, illegal: 부적법)
+
+      - `legal_advice`: 부적법한 경우에만 출력
 
       - ```json
         {
-            "purpose": "기재되지 않음",
-            "company_name": "기재되지 않음",
+            "purpose": "회사는 자본시장과 금융투자업에 관한 법률에서 정하는 금융투자업을 영위함을 목적으로 한다.",
+            "company_name": "한국투자증권주식회사 (Korea Investment & Securities Co., Ltd.)",
             "total_shares": "일십육억주",
             "par_value_per_share": "오천원",
-            "initial_shares": "기재되지 않음",
+            "initial_shares": "일백만주",
             "company_location": "서울특별시",
-            "announcement_method": "회사의 인터넷 홈페이지(http://www.truefriend.com)에 게재, 부득이한 경우 한국경제신문과 매일경제신문에 게재",
-            "founder_info": "기재되지 않음",
-            "legal_compliance": "부적법 (목적, 상호, 회사의 설립시에 발행하는 주식의 총수, 발기인의 성명 및 주소가 기재되지 않음)"
+            "announcement_method": "회사의 인터넷 홈페이지(http://www.truefriend.com)에 게재한다. 전산장애 또는 부득이한 사유 발생 시 서울특별시에서 발행되는 ‘한국경제신문’과 ‘매일경제신문’에 게재한다.",
+            "founder_info": "정관 말미에 기재",
+            "legality": "legal",
+            "legal_advice": ""
         }
         ```
 
@@ -172,6 +193,3 @@ callback은 `/analyze` 요청 시 `callback_url` 변수에 설정한 URL로 응�
 | 500      | NO_FILE_PART               | 파일 업로드 시 file 관련 필드가 없는 경우          |
 | 501      | NO_SELECTED_FILE           | 파일 업로드 시 선택한 파일이 없는 경우             |
 | 502      | NOT_ALLOWED_FILE_EXTENSION | 파일 업로드 시 지원되지 않는 확장자인 경우         |
-
-
-

@@ -334,7 +334,10 @@ class LawAdvisorLLM:
                 description="발기인의 성명, 주소, 주민등록번호",
             ),
             ResponseSchema(
-                name="legal_compliance", description="어느 항목이 존재하지 않는지 확인하고 상법 제289조에 따라 추가해야할 조항이 있다면 해당 조항의 예시를 안내"
+                name="legality", description="절대적 기재사항에 필요한 모든 항목이 있을 경우 'legal', 항목이 하나라도 없을 경우 'illegal'로 출력"
+            ),
+            ResponseSchema(
+                name="legal_advice", description="illegal 일 경우 이유를 작성"
             ),
         ]
         output_parser = StructuredOutputParser.from_response_schemas(response_schemas)

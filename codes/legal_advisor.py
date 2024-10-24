@@ -537,6 +537,7 @@ class LegalAdvisor:
         logger.info("Generating absolute advice...")
         if os.path.exists(self.abs_file):
             self.abs_result = load_json(self.abs_file)
+            logger.info(f"Loading {self.abs_file}")
         else:
             start_time = time.time()
             self.abs_result = self.process_abs_result()

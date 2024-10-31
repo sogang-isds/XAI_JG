@@ -167,7 +167,7 @@ class JeongguanSplitter(ABC):
         sub_titles = []
         sub_chapters = []
         for chapter in self.chapters:
-            title_list, splitted_list = split_content(chapter, sub_chapter_pattern, verbose=self.verbose)
+            title_list, splitted_list = split_content(chapter, sub_chapter_pattern, include_title=False, verbose=self.verbose)
             sub_titles.append(title_list)
             sub_chapters.append(splitted_list)
 

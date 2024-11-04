@@ -33,6 +33,17 @@ def find_title_idx_in_document(title, document):
 
 
 def split_content(content, chapter_pattern, include_title=True, include_addition=False, verbose=False):
+    """
+    입력 패턴에 따라 문서를 분리
+    
+    :param content: 문서
+    :param chapter_pattern: 패턴
+    :param include_title: 제목 포함 여부
+    :param include_addition: 부칙 포함 여부
+    :param verbose: 디버깅 출력 여부
+    
+    :return: 제목, 내용
+    """
     # find chapter index from content
     chapter_idxs = [(m.start(), m.end()) for m in re.finditer(chapter_pattern, content, re.MULTILINE)]
 
@@ -75,21 +86,31 @@ def split_content(content, chapter_pattern, include_title=True, include_addition
 
     # 부칙 처리
     # split content by additional pattern
-    additional_pattern = r'^\s+부\s+칙'
+    additional_pattern = r'^\s+부\s?칙'
     additional_idxs = [(m.start(), m.end()) for m in re.finditer(additional_pattern, content, re.MULTILINE)]
 
-    if len(additional_idxs) > 0:
-        start = additional_idxs[0][0]
-        end = additional_idxs[0][1]
-        last_content = content[prev_idx:start].strip()
-        content_list.append(last_content)
-
-        if include_addition:
-            additional_title = content[start:end].strip()
-            additional_content = content[end:].strip()
-            title_list.append(additional_title)
-            content_list.append(additional_content)
+    last_start = -1
+    if include_addition and len(additional_idxs) > 0:
+        for idx, (start, end) in enumerate(additional_idxs):            
+            if idx == 0:
+                last_content = content[prev_idx:start].strip()
+                content_list.append(last_content)
+                
+                last_start = start
+            else:
+                last_content = content[last_start:start].strip()
+                title_list.append('부칙')
+                content_list.append(last_content)
+                last_start = start
     else:
+        # 1057.txt에서 부칙 밑에 조로 구분되어 있지 않아서 예외 처리
+        if len(title_list) == 0:
+            title_list.append('부칙')
+        content_list.append(last_content)
+        
+    if last_start > 0:
+        last_content = content[last_start:].strip()
+        title_list.append('부칙')
         content_list.append(last_content)
 
     assert len(title_list) == len(content_list)
@@ -101,7 +122,11 @@ def split_content(content, chapter_pattern, include_title=True, include_addition
 
     idx = 0
     for i, title in enumerate(title_list):
-        cur_num = int(re.findall(r'\d+', title)[0])
+        num_list = re.findall(r'\d+', title)
+        if len(num_list) == 0:
+            continue
+        
+        cur_num = int(num_list[0])
 
         if prev_num == 0:
             prev_num = cur_num
@@ -155,7 +180,13 @@ class JeongguanSplitter(ABC):
         pass
 
     def split_chapters(self, chapter_pattern):
-        titles, chapters = split_content(self.content, chapter_pattern, include_title=False, include_addition=False,
+        """
+        문서를 장 단위로 분리
+        
+        :param chapter_pattern: 장 패턴
+        :return
+        """
+        titles, chapters = split_content(self.content, chapter_pattern, include_title=False, include_addition=True,
                                          verbose=self.verbose)
 
         assert len(titles) == len(chapters)
@@ -164,6 +195,12 @@ class JeongguanSplitter(ABC):
         self.chapters = chapters
 
     def split_sub_chapters(self, sub_chapter_pattern):
+        """
+        장을 조 단위로 분리
+        
+        :param sub_chapter_pattern: 조 패턴
+        :return
+        """
         sub_titles = []
         sub_chapters = []
         for chapter in self.chapters:
@@ -200,7 +237,7 @@ class JeongguanSplitter(ABC):
 
         return merged_chapters
 
-    def get_paragraphs(self):
+    def get_paragraphs(self, include_title=False):
         # merge sub_chapters to around merge_len
         paragraphs = []
         paragraph_idxs = []
@@ -208,6 +245,9 @@ class JeongguanSplitter(ABC):
         # convert to flat list
         for i, sub_chapter_list in enumerate(self.sub_chapters):
             for j, sub_chapter in enumerate(sub_chapter_list):
+                if include_title:
+                    sub_chapter = self.sub_titles[i][j] + ' ' + sub_chapter
+                    
                 paragraphs.append(sub_chapter)
                 paragraph_idxs.append((i, j))
 

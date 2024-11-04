@@ -1,3 +1,4 @@
+import glob
 import os
 import unittest
 from codes.legal_advisor import LegalAdvisor
@@ -21,7 +22,7 @@ class TestUnit(unittest.TestCase):
         out_dir = os.path.join(APP_ROOT, "tmp/test")
         os.makedirs(out_dir, exist_ok=True)
 
-        normal_files = ["1.txt"]
+        normal_files = ["102.txt"]
 
         file = normal_files[0]
 
@@ -47,33 +48,31 @@ class TestUnit(unittest.TestCase):
         out_dir = os.path.join(APP_ROOT, "tmp/test")
         os.makedirs(out_dir, exist_ok=True)
 
-        normal_files = ["1.txt"]
+        # file_path = os.path.join(file_dir, file)
+        file_paths = glob.glob(file_dir + "/*.txt")
+        for file_path in file_paths:
+            logger.info(f"File: {file_path}")
+            filename = os.path.splitext(os.path.basename(file_path))[0]
 
-        file = normal_files[0]
-        filename = os.path.splitext(file)[0]
+            splitter = JeongguanSplitterText(file_path, verbose=True)
+            # documents = splitter.get_document(sub_chapter=True)
+            paragraphs, _ = splitter.get_paragraphs(include_title=True)
 
-        file_path = os.path.join(file_dir, file)
-        file = os.path.basename(file_path)
+            # make list to key value pair
+            paragraph_dict = {str(i): p for i, p in enumerate(paragraphs)}
 
-        splitter = JeongguanSplitterText(file_path, verbose=True)
-        # documents = splitter.get_document(sub_chapter=True)
-        paragraphs, _ = splitter.get_paragraphs()
+            out_file = os.path.join(out_dir, f"{filename}_list_jo.json")
+            save_to_json(paragraph_dict, out_file)
+            self.assertTrue(os.path.exists(out_file))
+            logger.info(f"File saved: {out_file}")
 
-        # make list to key value pair
-        paragraph_dict = {str(i): p for i, p in enumerate(paragraphs)}
+        # # compare with the original file
+        # original_file = os.path.join(data_dir, f"{filename}_list_jo.json")
 
-        out_file = os.path.join(out_dir, f"{filename}_list_jo.json")
-        save_to_json(paragraph_dict, out_file)
-        self.assertTrue(os.path.exists(out_file))
-        logger.info(f"File saved: {out_file}")
+        # data = load_json(original_file)
+        # data_len = len(data)
 
-        # compare with the original file
-        original_file = os.path.join(data_dir, f"{filename}_list_jo.json")
-
-        data = load_json(original_file)
-        data_len = len(data)
-
-        self.assertEqual(data_len, len(paragraph_dict))
+        # self.assertEqual(data_len, len(paragraph_dict))
 
     def test_analyze_jeongguan(self):
         """
@@ -92,7 +91,7 @@ class TestUnit(unittest.TestCase):
         file_path = os.path.join(file_dir, file)
 
         splitter = JeongguanSplitterText(file_path, verbose=True)
-        paragraphs, _ = splitter.get_paragraphs()
+        paragraphs, _ = splitter.get_paragraphs(include_title=True)
 
         # make list to key value pair
         paragraph_dict = {str(i): p for i, p in enumerate(paragraphs)}

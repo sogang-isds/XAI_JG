@@ -1,6 +1,7 @@
 import re
 from abc import abstractmethod, ABC
 
+import docx
 import numpy as np
 
 from utils.utils import read_file
@@ -316,3 +317,13 @@ class JeongguanSplitterText(JeongguanSplitter):
     def read_file(self, file_path):
         input_lines = read_file(file_path)
         return '\n'.join(input_lines).strip()
+    
+class JeongguanSplitterDocx(JeongguanSplitter):
+    def __init__(self, file_path, merge_len=1200, verbose=False):
+        content = self.read_file(file_path)
+        super().__init__(content, merge_len, verbose)
+        
+    def read_file(self, file_path):
+        doc = docx.Document(file_path)
+        content = '\n'.join([p.text for p in doc.paragraphs])
+        return content

@@ -3,6 +3,7 @@ import gradio as gr
 
 from common import APP_ROOT
 from config import GPT_MODEL
+from utils.splitter import JeongguanSplitterDocx
 from .legal_advisor import LegalAdvisor
 from .jb_import_file import *
 
@@ -114,14 +115,15 @@ class GradioInterface:
             return gr.update(visible=False), "PDF 파일은 처리할 수 없습니다. Word(.docx) 파일을 업로드해주세요."
 
         elif file_extension == "docx":
-            extracted_text = extract_text_from_docx(file_path)
-
-            clauses = txt_to_json(extracted_text)
+            splitter = JeongguanSplitterDocx(file_path, verbose=True)
+            paragraphs, _ = splitter.get_paragraphs(include_title=True)
+            paragraph_dict = {str(i): p for i, p in enumerate(paragraphs)}
+            
             company_id = file_name.replace(".docx", "")
             cache_dir = os.path.join(self.cache_dir, company_id)
 
             self.advisor = LegalAdvisor(
-                input_data=clauses,
+                input_data=paragraph_dict,
                 cache_dir=cache_dir,
                 gpt_model=GPT_MODEL
             )

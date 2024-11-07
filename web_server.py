@@ -180,7 +180,7 @@ def analyze():
     document = splitter.get_document(sub_chapter=True)
 
     # 문단 임베딩
-    paragraphs_list, paragraphs_idxs = splitter.get_paragraphs()
+    paragraphs_list, paragraphs_idxs = splitter.get_paragraphs(include_title=True)
 
     advice_task_name = f"{CELERY_TASK_NAME}.generate_advice_all"
 

@@ -237,7 +237,7 @@ class JeongguanSplitter(ABC):
 
         return merged_chapters
 
-    def get_paragraphs(self, include_title=False):
+    def get_paragraphs(self, include_title=True):
         # merge sub_chapters to around merge_len
         paragraphs = []
         paragraph_idxs = []
@@ -268,7 +268,7 @@ class JeongguanSplitter(ABC):
     def get_merged_chapters(self):
         return self.merged_chapters
 
-    def get_document(self, sub_chapter=False):
+    def get_document(self, sub_chapter=True):
         document = []
         if sub_chapter:
             for i, (title, sub_title, chapter) in enumerate(zip(self.titles, self.sub_titles, self.sub_chapters)):

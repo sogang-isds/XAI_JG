@@ -85,8 +85,8 @@ class TestUnit(unittest.TestCase):
         filename = os.path.splitext(file)[0]
         
         file_dir = os.path.join(APP_ROOT, "data/raw_text")
-        cache_dir = os.path.join(self.cache_dir, file)
-        os.makedirs(cache_dir, exist_ok=True)
+        out_dir = os.path.join(APP_ROOT, "tmp/test")
+        os.makedirs(out_dir, exist_ok=True)
 
         file_path = os.path.join(file_dir, file)
 
@@ -95,10 +95,11 @@ class TestUnit(unittest.TestCase):
 
         # make list to key value pair
         paragraph_dict = {str(i): p for i, p in enumerate(paragraphs)}
-        out_file = os.path.join(cache_dir, f"{filename}_list_jo.json")
+        out_file = os.path.join(out_dir, f"{filename}_list_jo.json")
         save_to_json(paragraph_dict, out_file)
+        logger.info(f"File saved: {out_file}")
 
-        advisor = LegalAdvisor(out_file, cache_dir=cache_dir, gpt_model=GPT_MODEL)
+        advisor = LegalAdvisor(out_file, cache_dir=out_dir, gpt_model=GPT_MODEL)
 
         abs_result = advisor.get_absolute_result()
         rel_result = advisor.get_relative_result()

@@ -474,14 +474,14 @@ class LegalAdvisor:
                 수정_정관_row = find_matching_index(df, 수정_정관_제목)
                 참고_정관_row = find_matching_index(df, 참고_정관_제목)
 
-                df.at[수정_정관_row, "수정 및 권고사항"] = 수정_이유
-
                 if 수정_정관_row is None or 참고_정관_row is None:
                     logger.warning(
                         f"수정 또는 참고 정관을 찾을 수 없습니다: {수정_정관_제목}, {참고_정관_제목}"
                     )
                     continue
 
+                df.at[수정_정관_row, "수정 및 권고사항"] = 수정_이유
+                
                 jg = f"{df.at[수정_정관_row, '입력 정관']}\n{df.at[수정_정관_row, '총평']}"
                 jg_2 = f"{df.at[참고_정관_row, '입력 정관']}\n{df.at[참고_정관_row, '총평']}"
 

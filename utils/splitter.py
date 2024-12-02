@@ -116,42 +116,43 @@ def split_content(content, chapter_pattern, include_title=True, include_addition
 
     assert len(title_list) == len(content_list)
 
+    return title_list, content_list
     # validate title numbering: 번호가 같거나 크지 않을 경우 제거
-    prev_num = 0
-    new_title_list = title_list.copy()
-    new_content_list = content_list.copy()
+    # prev_num = 0
+    # new_title_list = title_list.copy()
+    # new_content_list = content_list.copy()
 
-    idx = 0
-    for i, title in enumerate(title_list):
-        num_list = re.findall(r'\d+', title)
-        if len(num_list) == 0:
-            continue
+    # idx = 0
+    # for i, title in enumerate(title_list):
+    #     num_list = re.findall(r'\d+', title)
+    #     if len(num_list) == 0:
+    #         continue
         
-        cur_num = int(num_list[0])
+    #     cur_num = int(num_list[0])
 
-        if prev_num == 0:
-            prev_num = cur_num
+    #     if prev_num == 0:
+    #         prev_num = cur_num
 
-        if cur_num == prev_num + 1 or cur_num == prev_num:
-            prev_num = cur_num
-            idx += 1
-        else:
-            # merge element to previous element
-            print(f'## merge {i} and {i + 1} (idx: {idx})')
+    #     if cur_num == prev_num + 1 or cur_num == prev_num:
+    #         prev_num = cur_num
+    #         idx += 1
+    #     else:
+    #         # merge element to previous element
+    #         print(f'## merge {i} and {i + 1} (idx: {idx})')
 
-            new_content_list[idx - 1] += new_content_list[idx]
+    #         new_content_list[idx - 1] += new_content_list[idx]
 
-            new_title_list.pop(idx)
-            new_content_list.pop(idx)
+    #         new_title_list.pop(idx)
+    #         new_content_list.pop(idx)
 
-    assert len(new_title_list) == len(new_content_list)
+    # assert len(new_title_list) == len(new_content_list)
 
-    # print chapter title
-    if verbose:
-        for idx, title in enumerate(new_title_list):
-            print(f'filtered {idx + 1}: {title}')
+    # # print chapter title
+    # if verbose:
+    #     for idx, title in enumerate(new_title_list):
+    #         print(f'filtered {idx + 1}: {title}')
 
-    return new_title_list, new_content_list
+    # return new_title_list, new_content_list
 
 
 class JeongguanSplitter(ABC):

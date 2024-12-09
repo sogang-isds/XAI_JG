@@ -166,6 +166,7 @@ class JeongguanSplitter(ABC):
         self.merge_len = merge_len
         self.verbose = verbose
 
+        content = content.replace('【', '(').replace('】', ')')
         chapter_pattern = r'(^\s*제[ ]{0,}\d+[ ]{0,}장.+)'
         sub_chapter_pattern = r'(^\s*제[ ]{0,}\d{,2}[ ]{0,}조[의]?[ ]{0,}\d{,2}[ ]{0,})\(([^\)]+)\)'
 

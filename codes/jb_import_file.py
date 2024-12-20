@@ -284,17 +284,18 @@ with open(os.path.join(APP_ROOT, "data/matched_laws.json"), "r") as f:
 
 
 def extract_clause_number(text):
-    match = re.search(r"제\d+조의?\d*", text)
-    return match.group(0) if match else None
+    matches = re.findall(r"제\d+조의?\d*", text)
+    return matches if matches else None
 
 
-def map_law_to_sb_dict(law_clause):
-    if law_clause is None:
+def map_law_to_sb_dict(law_clauses):
+    if not law_clauses:  
         return []
     matching_keys = []
-    for key, value in sb_law_dict.items():
-        if law_clause in value.split(", "):
-            matching_keys.append(key)
+    for law_clause in law_clauses:
+        for key, value in sb_law_dict.items():
+            if law_clause in value.split(", "):  
+                matching_keys.append(key)
     return matching_keys
 
 

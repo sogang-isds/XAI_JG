@@ -78,7 +78,7 @@ class GradioInterface:
             """
             # 결과 파일 다운로드
             """       
-            download_output = gr.File(label="Download cache_result.csv", visible=False)
+            download_output = gr.File(label="Download cache_result.xlsx", visible=False)
 
             uploaded_file.change(
                 fn=self.process_uploaded_file,
@@ -104,7 +104,7 @@ class GradioInterface:
                 ],
             )
             
-        iface.launch(share=False, server_name="0.0.0.0")
+        iface.launch(share=False, server_name="163.239.28.66", server_port=5005)
 
     def process_uploaded_file(self, uploaded_file):
         file_path = uploaded_file.name
@@ -115,20 +115,19 @@ class GradioInterface:
             return gr.update(visible=False), "PDF 파일은 처리할 수 없습니다. Word(.docx) 파일을 업로드해주세요."
 
         elif file_extension == "docx":
-            splitter = JeongguanSplitterDocx(file_path, verbose=True)
-            paragraphs, _ = splitter.get_paragraphs(include_title=True)
-            paragraph_dict = {str(i): p for i, p in enumerate(paragraphs)}
-            
+            extracted_text = extract_text_from_docx(file_path)
+
+            clauses = txt_to_json(extracted_text)
             company_id = file_name.replace(".docx", "")
             cache_dir = os.path.join(self.cache_dir, company_id)
 
             self.advisor = LegalAdvisor(
-                input_data=paragraph_dict,
+                input_data=clauses,
                 cache_dir=cache_dir,
                 gpt_model=GPT_MODEL
             )
 
-            self.cache_result_path = os.path.join(cache_dir, 'cache_result.csv')
+            self.cache_result_path = os.path.join(cache_dir, 'cache_result.xlsx')
 
             self.advisor.analyze_absolutes()
             abs_result = self.advisor.get_absolute_result()

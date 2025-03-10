@@ -12,7 +12,7 @@ from .jb_use_files import *
 import pickle
 
 
-def filter_jo_text(jo_text_list):
+ef filter_jo_text(jo_text_list):
     pattern = r"\s*제\d+조(?:의\d+)?\s*\("
     filtered_jo_list = []
     for jo_text in jo_text_list:
@@ -474,14 +474,14 @@ class LegalAdvisor:
                 수정_정관_row = find_matching_index(df, 수정_정관_제목)
                 참고_정관_row = find_matching_index(df, 참고_정관_제목)
 
+                df.at[수정_정관_row, "수정 및 권고사항"] = 수정_이유
+
                 if 수정_정관_row is None or 참고_정관_row is None:
                     logger.warning(
                         f"수정 또는 참고 정관을 찾을 수 없습니다: {수정_정관_제목}, {참고_정관_제목}"
                     )
                     continue
 
-                df.at[수정_정관_row, "수정 및 권고사항"] = 수정_이유
-                
                 jg = f"{df.at[수정_정관_row, '입력 정관']}\n{df.at[수정_정관_row, '총평']}"
                 jg_2 = f"{df.at[참고_정관_row, '입력 정관']}\n{df.at[참고_정관_row, '총평']}"
 
@@ -537,7 +537,6 @@ class LegalAdvisor:
         logger.info("Generating absolute advice...")
         if os.path.exists(self.abs_file):
             self.abs_result = load_json(self.abs_file)
-            logger.info(f"Loading {self.abs_file}")
         else:
             start_time = time.time()
             self.abs_result = self.process_abs_result()
@@ -607,6 +606,8 @@ class LegalAdvisor:
             self.df_cache = df
 
             df.to_csv(self.cache_file, index=False)
+            excel_file_path = self.cache_file.replace(".csv", ".xlsx")
+            df.to_excel(excel_file_path, index=False)
 
         self.is_analyzed = True
         logger.info("Legal advisor is ready.")

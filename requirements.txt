@@ -1,5 +1,6 @@
 gradio==4.38.1
 openai==1.40.6
+httpx<0.28
 rank-bm25==0.2.2
 transformers==4.41.2
 scikit-learn
@@ -11,9 +12,9 @@ pydantic==2.9.2
 langgraph==0.2.28
 python-docx==1.1.2
 pandas==2.2.3
+openpyxl
 
 # web server
 flask==3.0.3
 flask-cors==5.0.0
 celery==5.4.0
-python-docx==1.2.0

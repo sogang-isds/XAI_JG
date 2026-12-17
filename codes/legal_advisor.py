@@ -12,7 +12,7 @@ from .jb_use_files import *
 import pickle
 
 
-ef filter_jo_text(jo_text_list):
+def filter_jo_text(jo_text_list):
     pattern = r"\s*제\d+조(?:의\d+)?\s*\("
     filtered_jo_list = []
     for jo_text in jo_text_list:
@@ -31,7 +31,8 @@ class LegalAdvisor:
         gpt_model="gpt-4o",
         doc_vector_file="data/category_to_jo_result_embedding_0830.pkl",
     ):
-        self.law_llm = LawAdvisorLLM(model_name=gpt_model)
+        self.gpt_model = gpt_model
+        self._law_llm = None  # created on first use so cached results need no API key
 
         # 캐시 디렉토리 생성
         self.cache_dir = cache_dir
@@ -41,6 +42,7 @@ class LegalAdvisor:
         self.doc_vector_file = doc_vector_file
         self.is_analyzed = False
         self.abs_result = None  # 절대적 기재사항 조언 결과
+        self.abs_indices = []  # 절대적 기재사항에 해당하는 조항 인덱스
         self.df_cache = None  # 상대적 기재사항 조언 결과
 
         self.cache_file = os.path.join(self.cache_dir, f"cache_result.csv")
@@ -49,6 +51,7 @@ class LegalAdvisor:
             self.cache_dir, "paragraph_rewrite_embedding.pkl"
         )
         self.abs_file = os.path.join(self.cache_dir, "abs_result.json")
+        self.abs_indices_file = os.path.join(self.cache_dir, "abs_indices.json")
         self.advice_cache_file = os.path.join(self.cache_dir, "advice_cache.pkl")
         self.rewrite_cache_file = os.path.join(self.cache_dir, "rewrite_cache.pkl")
 
@@ -86,6 +89,12 @@ class LegalAdvisor:
 
         logger.info("Loading vector data...")
         self.load_doc_vectors()
+
+    @property
+    def law_llm(self):
+        if self._law_llm is None:
+            self._law_llm = LawAdvisorLLM(model_name=self.gpt_model)
+        return self._law_llm
 
     def load_doc_vectors(self):
         self.doc_vectors = np.array(pickle.load(open(self.doc_vector_file, "rb")))
@@ -474,13 +483,13 @@ class LegalAdvisor:
                 수정_정관_row = find_matching_index(df, 수정_정관_제목)
                 참고_정관_row = find_matching_index(df, 참고_정관_제목)
 
-                df.at[수정_정관_row, "수정 및 권고사항"] = 수정_이유
-
                 if 수정_정관_row is None or 참고_정관_row is None:
                     logger.warning(
                         f"수정 또는 참고 정관을 찾을 수 없습니다: {수정_정관_제목}, {참고_정관_제목}"
                     )
                     continue
+
+                df.at[수정_정관_row, "수정 및 권고사항"] = 수정_이유
 
                 jg = f"{df.at[수정_정관_row, '입력 정관']}\n{df.at[수정_정관_row, '총평']}"
                 jg_2 = f"{df.at[참고_정관_row, '입력 정관']}\n{df.at[참고_정관_row, '총평']}"
@@ -537,10 +546,13 @@ class LegalAdvisor:
         logger.info("Generating absolute advice...")
         if os.path.exists(self.abs_file):
             self.abs_result = load_json(self.abs_file)
+            if os.path.exists(self.abs_indices_file):
+                self.abs_indices = load_json(self.abs_indices_file)
         else:
             start_time = time.time()
             self.abs_result = self.process_abs_result()
             save_to_json(self.abs_result, self.abs_file)
+            save_to_json(self.abs_indices, self.abs_indices_file)
             logger.info(f"Absolute advice time: {time.time() - start_time:.2f} seconds")
 
     def get_absolute_result(self, gradio_update_fn=None):

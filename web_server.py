@@ -338,7 +338,9 @@ if __name__ == "__main__":
     upload_folder = os.path.join(APP_ROOT, UPLOAD_FOLDER)
     os.makedirs(upload_folder, exist_ok=True)
 
-    ssl_context = ssl.SSLContext(ssl.PROTOCOL_TLS)
-    ssl_context.load_cert_chain(certfile=SSL_CERT, keyfile=SSL_KEY)
+    ssl_context = None
+    if SSL_CERT and SSL_KEY and os.path.exists(SSL_CERT) and os.path.exists(SSL_KEY):
+        ssl_context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+        ssl_context.load_cert_chain(certfile=SSL_CERT, keyfile=SSL_KEY)
 
     app.run(host="0.0.0.0", port=port, debug=DEBUG, ssl_context=ssl_context)

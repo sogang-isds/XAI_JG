@@ -1,103 +1,100 @@
-# 카테고리(상법) 검색기 및 변호사조언 생성 코드
+# XAI_JG: 정관 검토 및 법률 조언 생성기
 
-## Working Tree
+회사 정관(articles of incorporation)을 상법 조항과 표준 정관에 대조해 검토하고, LLM으로 변호사 조언 형태의 설명을 생성하는 프로젝트입니다. 정관의 각 조항을 상법상 절대적 기재사항과 상대적 기재사항으로 나누어 검색(BM25 + 임베딩 코사인 유사도)하고, GPT 모델이 조항별 검토 의견을 작성합니다.
+
+구성 요소는 다음과 같습니다.
+
+- **Gradio 데모** (`main.py`): 미리 파싱한 회사 정관을 골라 검토 결과를 확인하는 웹 UI
+- **API 서버** (`web_server.py`): 정관 텍스트 파일을 받아 파싱하고, 분석 작업을 메시지 큐로 넘기는 Flask 서버
+- **분석 워커** (`tasks/xai_llm_law.py`): 메시지 큐에서 작업을 받아 조항별 분석 결과를 callback URL로 보내는 Celery 워커
+
+## 디렉터리 구조
 
 ```
-📦demo_july_2024
- ┣ 📂codes(if you need to add some functions, add here as .py file and import in main)
- ┃ ┣ 📜__init__.py
- ┃ ┣ 📜absolute_legal_advisor.py
- ┃ ┣ 📜gradio_interface.py
- ┃ ┣ 📜jb_import_file.py
- ┃ ┣ 📜jb_use_files.py
- ┃ ┗ 📜relative_legal_advisor.py
- ┣ 📂data(common datas such as commercial law, std AoI, and their embedding vectors)
- ┃ ┣ 📂company(add json and embedding vectors for other companies)
- ┃ ┃ ┣ 📜1149_list_jo.json
- ┃ ┃ ┣ 📜1981_list_jo.json
- ┃ ┃ ┣ 📜1_list_jo.json
- ┃ ┃ ┣ 📜2541_list_jo.json
- ┃ ┃ ┣ 📜999_list_jo.json
- ┃ ┣ 📜all.txt
- ┃ ┣ 📜category_rewriting_include_sb_rel_gpt_0715.csv
- ┃ ┣ 📜category_rewriting_include_sb_rel_gpt_0715_copy.json
- ┃ ┣ 📜embedding_category_rewriting_include_sb_all_gpt_0715.txt
- ┃ ┣ 📜sangbub_jo_prompt.json
- ┃ ┣ 📜sb_name_index.json
- ┃ ┣ 📜standard_large_list_jo.json
- ┃ ┗ 📜기재사항_final.json
- ┣ 📂data_cache(result are saved into this directory)
- ┃ ┣ 📜1149_abs_cache.csv
- ┃ ┣ 📜1149_res_cache.csv
- ┃ ┣ 📜1981_abs_cache.csv
- ┃ ┣ 📜1981_res_cache.csv
- ┃ ┣ 📜1_abs_cache.csv
- ┃ ┣ 📜1_res_cache.csv
- ┃ ┣ 📜2541_abs_cache.csv
- ┃ ┗ 📜2541_res_cache.csv
- ┣ 📂data_cache_en(deprecated)
- ┃ ┣ 📜1149_abs_cache.csv
- ┃ ┣ 📜1981_abs_cache.csv
- ┃ ┣ 📜1_abs_cache.csv
- ┃ ┣ 📜1_res_cache.csv
- ┃ ┗ 📜2541_abs_cache.csv
- ┣ 📜README.md
- ┣ 📜conda_requirements.yaml
- ┗ 📜main.py
+codes/          검색·LLM 호출·Gradio UI 등 핵심 로직
+data/           상법 조항, 표준 정관, 카테고리 데이터와 임베딩, 회사 정관 데이터
+  company/      회사별 조항 분리 결과(*_list_jo.json)
+  raw_text/     회사 정관 원문 텍스트
+docker/         Docker 이미지 빌드·실행 스크립트
+docs/API.md     API 서버 명세
+tasks/          Celery 워커
+templates/      API 서버 테스트 페이지
+tests/          테스트 코드
+utils/          정관 파서 등 유틸리티
 ```
 
-## Usage
-### Install conda package
+## 설치
+
+Python 3.9 기준입니다.
+
+```bash
+pip install -r requirements.txt
+```
+
+conda를 쓰는 경우 다음 명령으로도 환경을 만들 수 있습니다.
 
 ```bash
 conda env create -f conda_requirements.yaml
 conda activate demo_july_2024
 ```
 
-### Copy config file
+## 설정
 
-`config.example.py` 파일을 복사 하여 `config.py` 파일을 생성한다.
-
-아래의 `YOUR_KEY` 항목에 개인이 발급한 키 값을 입력한다(config.py 파일은 git 저장소에서 관리되지 않도록 예외처리함)
-
-```python
-# OpenAI Model
-OPENAI_API_KEY = "YOUR_KEY"
-
-# LangSmith Info
-LANGCHAIN_PROJECT = "XAI_Jeongguan - Dev"
-LANGSMITH_API_KEY = "YOUR_KEY"
-```
-
-
-
-### Run
-
-type: type of the search (select between **absolute(abs)** or **relative(rel)** category in articles of incorporation)
-
-companies: companies to search, put ids seperated with "," without blank spaces. default is "all”
+`config.example.py`를 복사해 `config.py`를 만들고 본인의 키를 입력합니다. `config.py`는 `.gitignore`에 등록되어 있으므로 커밋되지 않습니다.
 
 ```bash
-# if you want to check the absolute ones 
-python main.py --type absolute
+cp config.example.py config.py
 ```
+
+| 항목 | 설명 |
+|---|---|
+| `OPENAI_API_KEY` | OpenAI API 키 (필수). 환경변수 `OPENAI_API_KEY`가 있으면 그 값을 우선합니다. |
+| `GPT_MODEL` | 사용할 GPT 모델 이름 |
+| `LANGSMITH_API_KEY`, `LANGCHAIN_PROJECT` | LangSmith 추적용 키와 프로젝트 이름 |
+| `SERPER_API_KEY` | `codes/graph.py`의 웹 검색(Serper)에 쓰는 키. 환경변수 `SERPER_API_KEY`가 있으면 그 값을 우선합니다. |
+| `MQ_*`, `CELERY_TASK_NAME` | API 서버와 워커가 쓰는 RabbitMQ 접속 정보와 큐 이름 |
+| `SERVER_PORT`, `URL_PREFIX`, `SERVICE_URL` | API 서버 포트, URL 접두어, 외부 접근 URL |
+| `SSL_CERT`, `SSL_KEY` | HTTPS 인증서 경로(선택). 파일이 없으면 HTTP로 실행됩니다. |
+
+## 실행
+
+### Gradio 데모
 
 ```bash
-# if you want to check the relative ones
-python main.py --type relative
+# data/all.txt에 적힌 모든 회사
+python main.py
+
+# 특정 회사만 (회사 ID를 공백 없이 쉼표로 구분)
+python main.py --companies 1,1149,1981
+
+# 결과 캐시 디렉터리 지정 (기본값 ./data_cache)
+python main.py --cache_dir ./data_cache
 ```
+
+### API 서버와 워커
+
+RabbitMQ가 실행 중이어야 하며, 접속 정보는 `config.py`의 `MQ_*` 항목으로 지정합니다.
 
 ```bash
-# if you want to use ids by yourself
-python main.py --type relative --companies 1,1149,1981
+export PYTHONPATH=.
+python tasks/xai_llm_law.py &   # 분석 워커
+python web_server.py            # API 서버
 ```
 
+엔드포인트와 요청·응답 형식은 [docs/API.md](docs/API.md)를 참고하세요. Docker로 실행하려면 `docker/` 디렉터리의 스크립트를 사용합니다. `docker/.env`에 `COMPOSE_PROJECT_NAME`, `ENVIRONMENT`, `USER`, `USER_PW`, `USER_ID`, `GROUP_ID`, `SSH_PORT`, `WEB_PORT`를 정의한 뒤 `docker-build.sh`, `docker-run.sh`를 실행합니다.
 
+## 데이터
 
-### Todo
+`data/` 아래 파일은 다음과 같이 구성됩니다.
 
-1. 현재는 회사 목록을 띄워주고 있기 때문에, 새로운 회사가 들어올 때 파싱 하고 임베딩 벡터를 생성하는 코드를 추가해야 함. import_file에 추가할지 make_embedding으로 따로 만들지 고민중
-2. ~~회사 목록이 코드내에 직접 선언되어 있어서, 회사 추가 시 코드를 직접 수정해야 함.~~ (해결) 
-    1. all.txt에 추가하는 회사 id를 직접 넣어서 자동으로 드롭다운 생성될 수 있도록 하였음.
-    2. 그럼에도 불구하고, 원하는 회사 id를 한두개만 드롭다운으로 보여주고 싶으면 인자를 줄 것.
-3. 프롬프트 변화에 따른 출력 폴더 새롭게 생성 및 저장하는 부분 구현하기
+- 상법 조항과 표준 정관: `law_articles.json`, `matched_laws.json`, `standard_large_list_jo.json`, `sangbub_jo_prompt.json`, `sb_name_index.json`, `기재사항_final.json`
+- 상법 카테고리 데이터와 OpenAI 임베딩: `category_rewriting_*`, `embedding_category_rewriting_*`, `category_to_jo_result_*`
+- 회사 정관: `raw_text/`(원문), `company/`(조항 분리 결과). 회사 목록은 `all.txt`에서 관리합니다.
+
+`data/raw_text/`와 `data/company/`의 정관은 각 회사가 작성한 제3자 문서입니다. 이 문서들에 대한 권리는 각 회사에 있으며, 이 저장소의 Apache License 2.0이 적용되지 않습니다.
+
+## 라이선스
+
+소스 코드는 [Apache License 2.0](LICENSE)으로 배포합니다. 데이터의 권리 관계는 [NOTICE](NOTICE)와 위의 데이터 절을 참고하세요.
+
+Copyright 2024 Sogang University ISDS Lab

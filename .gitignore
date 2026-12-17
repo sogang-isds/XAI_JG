@@ -196,3 +196,9 @@ cython_debug/
 # Ignore all local history of files
 .history
 .ionide
+# Local TLS certificates and private keys
+resources/ssl/
+*.pem
+
+# Claude Code / oh-my-claudecode local state
+.omc/

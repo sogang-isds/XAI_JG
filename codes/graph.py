@@ -17,7 +17,13 @@ import openai
 import pandas as pd
 import os
 
-os.environ["SERPER_API_KEY"] = "***REMOVED***"
+if not os.environ.get("SERPER_API_KEY"):
+    try:
+        from config import SERPER_API_KEY
+    except ImportError:
+        SERPER_API_KEY = ""
+    if SERPER_API_KEY:
+        os.environ["SERPER_API_KEY"] = SERPER_API_KEY
 config = RunnableConfig(
     recursion_limit=3, configurable={"thread_id": "CORRECTIVE-SEARCH-RAG"}
 )

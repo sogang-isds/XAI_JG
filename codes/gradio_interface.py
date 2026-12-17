@@ -1,4 +1,5 @@
 import os
+import shutil
 import gradio as gr
 
 from common import APP_ROOT
@@ -6,6 +7,46 @@ from config import GPT_MODEL
 from utils.splitter import JeongguanSplitterDocx
 from .legal_advisor import LegalAdvisor
 from .jb_import_file import *
+
+# Example articles of incorporation shipped with the repo, with precomputed results
+# so the demo can be tried without an OpenAI API key.
+EXAMPLES_DIR = os.path.join(APP_ROOT, "examples")
+EXAMPLE_FILES = [
+    os.path.join(EXAMPLES_DIR, name)
+    for name in ("example_kis.docx", "example_genotech.docx")
+]
+
+# Display labels for the absolute-requirement review result, in display order.
+ABS_RESULT_LABELS = [
+    ("company_name", "상호"),
+    ("purpose", "목적"),
+    ("total_shares", "발행할 주식의 총수"),
+    ("par_value_per_share", "1주의 금액"),
+    ("initial_shares", "설립 시 발행하는 주식의 총수"),
+    ("company_location", "본점 소재지"),
+    ("announcement_method", "공고 방법"),
+    ("founder_info", "발기인의 성명·주소·주민등록번호"),
+]
+LEGALITY_LABELS = {
+    "legal": "적법 (절대적 기재사항이 모두 기재됨)",
+    "illegal": "보완 필요 (누락된 절대적 기재사항이 있음)",
+}
+
+
+def format_abs_result(abs_result):
+    """Render the absolute-requirement review result as readable text."""
+    if not isinstance(abs_result, dict):
+        return "" if abs_result is None else str(abs_result)
+
+    legality = abs_result.get("legality", "")
+    lines = [f"판정: {LEGALITY_LABELS.get(legality, legality or '-')}"]
+    if abs_result.get("legal_advice"):
+        lines.append(f"검토 의견: {abs_result['legal_advice']}")
+    lines.append("")
+    for key, label in ABS_RESULT_LABELS:
+        value = str(abs_result.get(key) or "").strip()
+        lines.append(f"• {label}: {value or '(기재 없음)'}")
+    return "\n".join(lines)
 
 
 class GradioInterface:
@@ -22,7 +63,7 @@ class GradioInterface:
         jo_text, combined_law_text, advice_text, abs_result, jus = self.advisor.display_results(selected_index)
 
         if selected_index in self.advisor.abs_indices:
-            return jo_text, combined_law_text, advice_text, gr.update(value=abs_result, visible=True), jus
+            return jo_text, combined_law_text, advice_text, gr.update(value=format_abs_result(abs_result), visible=True), jus
         else:
             return jo_text, combined_law_text, advice_text, gr.update(value="", visible=False), jus
         
@@ -33,7 +74,11 @@ class GradioInterface:
         if self.advisor:
             self.advisor.is_public_company = is_public_company
         self.advisor.analyze_relatives()
-        indices = self.advisor.get_jo_indices()
+        # Build choices from the analysis result rows so every choice can be displayed.
+        indices = [
+            (f"{i}: {str(jo)[:40]}", str(i))
+            for i, jo in enumerate(self.advisor.df_cache["입력 정관"])
+        ]
         
         if os.path.exists(self.cache_result_path):
             return gr.update(choices=indices), gr.update(visible=True, value=self.cache_result_path)
@@ -48,6 +93,11 @@ class GradioInterface:
             uploaded_file = gr.File(
                 label="Upload Word File (회사 정관 Word 파일 업로드)",
                 file_types=[".docx", ".pdf"],
+            )
+            gr.Examples(
+                examples=[[path] for path in EXAMPLE_FILES],
+                inputs=uploaded_file,
+                label="예제 정관 (미리 계산된 결과가 있어 API 키 없이 볼 수 있습니다)",
             )
 
             index_dropdown = gr.Dropdown(label="Select Index(조항 번호 선택)")
@@ -104,7 +154,8 @@ class GradioInterface:
                 ],
             )
             
-        iface.launch(share=False, server_name="163.239.28.66", server_port=5005)
+        # Host/port default to 127.0.0.1:7860; override with GRADIO_SERVER_NAME / GRADIO_SERVER_PORT.
+        iface.launch(share=False)
 
     def process_uploaded_file(self, uploaded_file):
         file_path = uploaded_file.name
@@ -121,6 +172,10 @@ class GradioInterface:
             company_id = file_name.replace(".docx", "")
             cache_dir = os.path.join(self.cache_dir, company_id)
 
+            example_cache = os.path.join(EXAMPLES_DIR, "cache", company_id)
+            if file_name in map(os.path.basename, EXAMPLE_FILES) and os.path.isdir(example_cache):
+                shutil.copytree(example_cache, cache_dir, dirs_exist_ok=True)
+
             self.advisor = LegalAdvisor(
                 input_data=clauses,
                 cache_dir=cache_dir,
@@ -132,7 +187,7 @@ class GradioInterface:
             self.advisor.analyze_absolutes()
             abs_result = self.advisor.get_absolute_result()
 
-            return gr.update(visible=True), abs_result
+            return gr.update(visible=True), format_abs_result(abs_result)
         
         else:
             return gr.update(visible=False), "지원되지 않는 파일 형식입니다."

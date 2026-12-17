@@ -3,4 +3,4 @@ Copyright 2024 Sogang University ISDS Lab
 
 This product includes software developed at Sogang University ISDS Lab.
 
-The articles of incorporation text under data/raw_text/ and data/company/ are third-party documents. Rights to those documents remain with their respective owners, and they are not licensed under the Apache License 2.0.
+The articles of incorporation text under data/raw_text/, data/company/, and examples/ are third-party documents. Rights to those documents remain with their respective owners, and they are not licensed under the Apache License 2.0.
